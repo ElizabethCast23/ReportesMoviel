@@ -1,0 +1,15 @@
+<resources>
+    <color name="dark_blue">#273579</color> <!-- Azul oscuro -->
+    <color name="orange">#E8461D</color> <!-- Naranja -->
+    <color name="white">#FFFFFF</color> <!-- Blanco -->
+    <color name="blue">#404F95</color> <!-- Celeste -->
+    <color name="colorAccent">#BE324387</color> <!-- Acento -->
+    <color name="colorPrimary">#1B2449</color> <!-- Primario -->
+    <color name="background">#FFFFFF</color> <!-- Fondo -->
+
+
+
+    <!-- Gradiente -->
+    <color name="background_gradient_start">#273579</color>
+    <color name="background_gradient_end">#FFFFFF</color>
+</resources>

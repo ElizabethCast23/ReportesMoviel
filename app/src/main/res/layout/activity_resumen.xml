@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <!-- Cantidad de fotos -->
+    <TextView
+        android:id="@+id/txtCantidadFotos"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Cantidad de fotos: "
+        android:textSize="18sp"
+        android:textStyle="bold"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Plantilla -->
+    <TextView
+        android:id="@+id/txtPlantilla"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Plantilla seleccionada: "
+        android:textSize="18sp"
+        android:layout_marginTop="12dp"
+        app:layout_constraintTop_toBottomOf="@id/txtCantidadFotos"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Total de páginas -->
+    <TextView
+        android:id="@+id/txtTotalPaginas"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Total de páginas: "
+        android:textSize="18sp"
+        android:layout_marginTop="12dp"
+        app:layout_constraintTop_toBottomOf="@id/txtPlantilla"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Formato -->
+    <TextView
+        android:id="@+id/txtFormato"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Formato elegido: "
+        android:textSize="18sp"
+        android:layout_marginTop="12dp"
+        app:layout_constraintTop_toBottomOf="@id/txtTotalPaginas"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <Button
+        android:id="@+id/btnGenerarReporte"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Generar reporte"
+        android:textAllCaps="false"
+        android:backgroundTint="#273579"
+        android:textColor="@android:color/white"
+        app:layout_constraintTop_toBottomOf="@id/txtFormato"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

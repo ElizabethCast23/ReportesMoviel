@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFF"
+    android:padding="20dp">
+
+    <!-- Título -->
+    <TextView
+        android:id="@+id/tvTitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text=""
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:textColor="#273579"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"/>
+
+    <!-- Opción 4 fotos -->
+    <LinearLayout
+        android:id="@+id/option4"
+        android:layout_width="0dp"
+        android:layout_height="90dp"
+        android:background="#E0E0E0"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        app:layout_constraintTop_toBottomOf="@id/tvTitulo"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="30dp">
+
+        <TextView
+            android:id="@+id/txtOption4"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="4 fotos por hoja"
+            android:textSize="18sp"
+            android:textColor="#000000"
+            android:textStyle="normal"/>
+    </LinearLayout>
+
+    <!-- Opción 6 fotos -->
+    <LinearLayout
+        android:id="@+id/option6"
+        android:layout_width="0dp"
+        android:layout_height="90dp"
+        android:background="#E0E0E0"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        app:layout_constraintTop_toBottomOf="@id/option4"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="15dp">
+
+        <TextView
+            android:id="@+id/txtOption6"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="6 fotos por hoja"
+            android:textSize="18sp"
+            android:textColor="#000000"
+            android:textStyle="normal"/>
+    </LinearLayout>
+
+    <!-- Botón footer -->
+    <Button
+        android:id="@+id/btnContinuar"
+        android:layout_width="0dp"
+        android:layout_height="52dp"
+        android:text="Continuar"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:background="#999999"
+        android:enabled="false"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_margin="20dp"/>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Permisos de cámara y almacenamiento -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" /> <!-- Permisos para acceder al almacenamiento -->
+
+    <!-- Declara el uso de la cámara -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Gestionprojecto">
+
+        <!-- Actividad que muestra el reporte generado -->
+        <activity
+            android:name=".ReporteGeneradoActivity"
+            android:exported="false" />
+
+        <!-- Actividades de la aplicación -->
+        <activity
+            android:name=".ResumenActivity"
+            android:exported="false" />
+        <activity
+            android:name=".FormatoSalidaActivity"
+            android:exported="false" />
+        <activity
+            android:name=".PlantillaActivity"
+            android:exported="false" />
+
+        <!-- Configuración del FileProvider -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.example.gestionprojecto.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Otras actividades -->
+        <activity
+            android:name=".DescripcionActivity"
+            android:exported="false" />
+        <activity
+            android:name=".AgregarFotosActivity"
+            android:exported="false" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Gestionprojecto.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
