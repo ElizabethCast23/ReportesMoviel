@@ -15,7 +15,8 @@ class ReporteGeneradoActivity : AppCompatActivity() {
     private lateinit var txtArchivoGenerado: TextView
     private lateinit var btnCompartir: Button
     private lateinit var btnNuevoReporte: Button
-    private lateinit var archivoGenerado: File
+
+    private var archivo: File? = null // 👈 ahora puede ser null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,32 +26,51 @@ class ReporteGeneradoActivity : AppCompatActivity() {
         btnCompartir = findViewById(R.id.btnCompartir)
         btnNuevoReporte = findViewById(R.id.btnNuevoReporte)
 
-        // Obtener el archivo generado y su ruta
-        archivoGenerado = intent.getSerializableExtra("archivoGenerado") as File
-        txtArchivoGenerado.text = "Reporte generado: ${archivoGenerado.name}"
+        // 👇 NUEVO: recibir ambos archivos
+        val pdfFile = intent.getSerializableExtra("pdfFile") as? File
+        val wordFile = intent.getSerializableExtra("wordFile") as? File
 
-        // Accionar para compartir el archivo
+        // 👇 Elegimos cuál mostrar
+        archivo = pdfFile ?: wordFile
+
+        if (archivo == null) {
+            Toast.makeText(this, "No se recibió ningún archivo", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
+        txtArchivoGenerado.text = "Reporte generado: ${archivo!!.name}"
+
+        // Compartir archivo
         btnCompartir.setOnClickListener {
-            val uri = FileProvider.getUriForFile(
+
+            val uri: Uri = FileProvider.getUriForFile(
                 this,
-                "com.example.gestionprojecto.fileprovider", // Asegúrate de que este nombre coincida con el que tienes en tu AndroidManifest
-                archivoGenerado
+                "com.example.gestionprojecto.fileprovider",
+                archivo!!
             )
+
+            val tipo = when {
+                archivo!!.name.endsWith(".pdf") -> "application/pdf"
+                archivo!!.name.endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                else -> "*/*"
+            }
+
             val shareIntent = Intent().apply {
                 action = Intent.ACTION_SEND
                 putExtra(Intent.EXTRA_STREAM, uri)
-                type = "application/pdf" // Cambia esto a "application/msword" si es un archivo Word
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) // Permite a la otra app acceder al archivo
+                type = tipo
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+
             startActivity(Intent.createChooser(shareIntent, "Compartir archivo"))
         }
 
-        // Crear un nuevo reporte
+        // Nuevo reporte
         btnNuevoReporte.setOnClickListener {
-            // Ir a la actividad de creación de nuevo reporte
             val intent = Intent(this, AgregarFotosActivity::class.java)
             startActivity(intent)
-            finish() // Cierra esta actividad
+            finish()
         }
     }
 }

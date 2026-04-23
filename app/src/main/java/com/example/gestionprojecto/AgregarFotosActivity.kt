@@ -153,7 +153,7 @@ class AgregarFotosActivity : AppCompatActivity() {
 
         photoUri = FileProvider.getUriForFile(
             this,
-            "com.example.gestion.fileprovider",
+            "com.example.gestionprojecto.fileprovider",
             photoFile
         )
 

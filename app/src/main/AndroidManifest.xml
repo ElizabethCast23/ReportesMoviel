@@ -48,10 +48,15 @@
         <!-- Otras actividades -->
         <activity
             android:name=".DescripcionActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Otras configuraciones -->
+        </activity>
+
         <activity
             android:name=".AgregarFotosActivity"
             android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -62,5 +67,4 @@
             </intent-filter>
         </activity>
     </application>
-
 </manifest>
