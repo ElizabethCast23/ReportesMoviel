@@ -17,7 +17,8 @@ class MainActivity : AppCompatActivity() {
 
         btnNuevoReporte.setOnClickListener {
             try {
-                val intent = Intent(this, AgregarFotosActivity::class.java)
+                val intent = Intent(this, AgregarFotosYDescripcionActivity::class.java)
+                //val intent = Intent(this, AgregarFotosActivity::class.java)
                 startActivity(intent)
                 Toast.makeText(this, "Abriendo la actividad de agregar fotos", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
