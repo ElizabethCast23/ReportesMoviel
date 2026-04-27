@@ -68,7 +68,7 @@ class ReporteGeneradoActivity : AppCompatActivity() {
 
         // Nuevo reporte
         btnNuevoReporte.setOnClickListener {
-            val intent = Intent(this, AgregarFotosActivity::class.java)
+            val intent = Intent(this, AgregarFotosYDescripcionActivity::class.java)
             startActivity(intent)
             finish()
         }
