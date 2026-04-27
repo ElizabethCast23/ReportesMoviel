@@ -53,13 +53,13 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         // Configuración del RecyclerView con GridLayoutManager
         gridView.layoutManager = GridLayoutManager(this, 1)
 
-        // Configuración del Adapter para manejar las fotos
+
         val adapter = DescripcionAdapter(photos, object : DescripcionAdapter.OnStartDragListener {
             override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
-                // Iniciar el drag cuando se tocan los puntitos (dragHandle)
-                // itemTouchHelper.startDrag(viewHolder) // Comentado para desactivar el drag
+                // Iniciar el drag si lo necesitas
+                itemTouchHelper.startDrag(viewHolder)
             }
-        })
+        }, isEditable = true) // Pasamos 'true' para permitir edición
 
         // Configurar el RecyclerView con el Adapter
         gridView.adapter = adapter

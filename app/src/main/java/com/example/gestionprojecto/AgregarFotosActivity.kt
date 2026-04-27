@@ -103,7 +103,7 @@ class AgregarFotosActivity : AppCompatActivity() {
             dispatchSelectPictureIntent()
         }
 
-        // ➡️ Ir a descripción
+        // Ir a descripción
         btnContinuar.setOnClickListener {
             if (photos.isNotEmpty()) {
                 DescripcionActivity.photosList = photos

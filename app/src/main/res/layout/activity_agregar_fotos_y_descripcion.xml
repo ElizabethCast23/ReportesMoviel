@@ -34,48 +34,55 @@
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="16dp"/>
 
-    <!-- Botón para tomar foto -->
-    <Button
-        android:id="@+id/btnTomarFoto"
+    <!-- Contenedor para los botones Tomar Foto y Galería -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/btnContainer"
         android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:text="📷 Tomar Foto"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:gravity="center"
-        android:background="#E8461D"
-        android:layout_marginHorizontal="24dp"
-        android:layout_marginTop="20dp"
+        android:layout_height="wrap_content"
         app:layout_constraintTop_toBottomOf="@id/indicatorText"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginTop="16dp">
 
-    <!-- Botón para seleccionar de la galería -->
-    <Button
-        android:id="@+id/btnSeleccionarGaleria"
-        android:layout_width="0dp"
-        android:layout_height="48dp"
-        android:text="🖼️ Galería"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:gravity="center"
-        android:background="#E8461D"
-        android:layout_marginHorizontal="24dp"
-        android:layout_marginTop="12dp"
-        app:layout_constraintTop_toBottomOf="@id/btnTomarFoto"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
+        <!-- Botón para tomar foto -->
+        <Button
+            android:id="@+id/btnTomarFoto"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:text="📷 Tomar Foto"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:gravity="center"
+            android:background="#E8461D"
+            android:layout_marginHorizontal="8dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/btnSeleccionarGaleria"/>
+
+        <!-- Botón para seleccionar de la galería -->
+        <Button
+            android:id="@+id/btnSeleccionarGaleria"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:text="🖼️ Galería"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:gravity="center"
+            android:background="#E8461D"
+            android:layout_marginHorizontal="8dp"
+            app:layout_constraintStart_toEndOf="@id/btnTomarFoto"
+            app:layout_constraintEnd_toEndOf="parent"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- RecyclerView para mostrar las fotos -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/gridViewFotos"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintTop_toBottomOf="@id/btnSeleccionarGaleria"
+        android:layout_marginTop="16dp"
         app:layout_constraintBottom_toTopOf="@id/btnContinuar"
-        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        android:layout_marginTop="16dp"/>
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/btnContainer" />
 
     <!-- Botón para continuar -->
     <Button
@@ -93,4 +100,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
+
+    <androidx.constraintlayout.widget.Barrier android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
 </androidx.constraintlayout.widget.ConstraintLayout>

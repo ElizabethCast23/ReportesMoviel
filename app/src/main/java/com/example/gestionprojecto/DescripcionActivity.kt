@@ -1,11 +1,15 @@
 package com.example.gestionprojecto
+
+import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.widget.Button
+import android.widget.CheckBox
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.ItemTouchHelper
-import android.content.Intent
-import android.widget.Button
 
 class DescripcionActivity : AppCompatActivity() {
 
@@ -30,7 +34,7 @@ class DescripcionActivity : AppCompatActivity() {
             override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
                 itemTouchHelper.startDrag(viewHolder)
             }
-        })
+        }, isEditable = false)
 
         recyclerView.adapter = adapter
 
@@ -71,6 +75,37 @@ class DescripcionActivity : AppCompatActivity() {
             val intent = Intent(this, PlantillaActivity::class.java)
             intent.putExtra("cantidadFotos", photosList.size)
             startActivity(intent)
+        }
+
+        // 🔔 Mostrar aviso si es necesario
+        mostrarAvisoSiEsNecesario()
+    }
+
+    private fun mostrarAvisoSiEsNecesario() {
+        val prefs = getSharedPreferences("config", MODE_PRIVATE)
+        val noMostrar = prefs.getBoolean("no_mostrar_aviso", false)
+
+        if (!noMostrar) {
+            val view = LayoutInflater.from(this).inflate(R.layout.aviso_ordenacion, null)
+            val checkBox = view.findViewById<CheckBox>(R.id.checkBoxNoMostrar)
+
+            val dialog = AlertDialog.Builder(this)
+                .setView(view)
+                .setCancelable(false)
+                .setPositiveButton("Entendido") { dialogInterface, _ ->
+
+                    if (checkBox.isChecked) {
+                        prefs.edit().putBoolean("no_mostrar_aviso", true).apply()
+                    }
+
+                    dialogInterface.dismiss()
+                }
+                .create()
+
+            dialog.show()
+
+            // 🔥 Fondo transparente para respetar tu diseño con bordes redondeados
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         }
     }
 
