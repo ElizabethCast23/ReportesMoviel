@@ -19,9 +19,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Gestionprojecto">
         <activity
-            android:name=".AgregarFotosYDescripcionActivity"
+            android:name=".VistaReporteActivity"
             android:exported="false" />
-        <!-- Actividad que muestra el reporte generado -->
+        <activity
+            android:name=".HistorialActivity"
+            android:exported="false" />
+        <activity
+            android:name=".AgregarFotosYDescripcionActivity"
+            android:exported="false" /> <!-- Actividad que muestra el reporte generado -->
         <activity
             android:name=".ReporteGeneradoActivity"
             android:exported="false" /> <!-- Actividades de la aplicación -->
