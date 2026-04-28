@@ -17,7 +17,7 @@ class MainActivity : AppCompatActivity() {
 
         btnNuevoReporte.setOnClickListener {
             try {
-                val intent = Intent(this, AgregarFotosActivity::class.java)
+                val intent = Intent(this, AgregarFotosYDescripcionActivity::class.java)
                 startActivity(intent)
                 Toast.makeText(this, "Abriendo la actividad de agregar fotos", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
@@ -25,8 +25,15 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Implementación del botón Historial
         btnHistorial.setOnClickListener {
-            Toast.makeText(this, "Historial no implementado aún", Toast.LENGTH_SHORT).show()
+            try {
+                val intent = Intent(this, HistorialActivity::class.java)
+                startActivity(intent)  // Abre la actividad Historial
+                Toast.makeText(this, "Abriendo la actividad de historial", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }

@@ -12,4 +12,5 @@
     <!-- Gradiente -->
     <color name="background_gradient_start">#273579</color>
     <color name="background_gradient_end">#FFFFFF</color>
+    <color name="purple_500">#673AB7</color>
 </resources>

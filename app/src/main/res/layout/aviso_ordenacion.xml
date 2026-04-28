@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:padding="16dp"
+    android:background="@drawable/rounded_background"
+    android:layout_margin="16dp">
+
+    <!-- Título del aviso -->
+    <TextView
+        android:id="@+id/avisoTitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="¡Ordena las imágenes!"
+        android:textSize="18sp"
+        android:textColor="#273579"
+        android:textStyle="bold"
+        android:layout_marginBottom="8dp" />
+
+    <!-- Texto explicativo -->
+    <TextView
+        android:id="@+id/avisoDescripcion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Puedes arrastrar las imágenes para cambiar su orden. Toca y mantén presionado para moverlas. Aqui un ejemplo de cómo se vería"
+        android:textSize="14sp"
+        android:textColor="#5F6368"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Ilustración de ejemplo -->
+    <ImageView
+        android:id="@+id/avisoImagen"
+        android:layout_width="200dp"
+        android:layout_height="150dp"
+        android:src="@drawable/ic_reorder_example"
+        android:layout_marginBottom="16dp"/>
+
+    <!-- CheckBox para no mostrar el aviso nuevamente -->
+    <CheckBox
+        android:id="@+id/checkBoxNoMostrar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="No mostrar de nuevo"
+        android:textSize="12sp"
+        android:textColor="#273579"/>
+</LinearLayout>

@@ -11,19 +11,20 @@ import android.text.Editable
 
 class DescripcionAdapter(
     private val photos: MutableList<Foto>,
-    private val dragListener: OnStartDragListener // 🔥 NUEVO
+    private val dragListener: OnStartDragListener, // NUEVO
+    private val isEditable: Boolean // NUEVO: Parámetro para controlar la edición
 ) : RecyclerView.Adapter<DescripcionAdapter.ViewHolder>() {
 
-    // 🔥 INTERFAZ PARA DRAG
+    // INTERFAZ PARA DRAG
     interface OnStartDragListener {
         fun onStartDrag(viewHolder: RecyclerView.ViewHolder)
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val image: ImageView = view.findViewById(R.id.imgFoto)
-        val input: EditText = view.findViewById(R.id.inputDescripcion)
+        val input: EditText = view.findViewById(R.id.inputDescripcion) // Usamos EditText para descripciones
         val delete: ImageView = view.findViewById(R.id.btnEliminar)
-        val dragHandle: ImageView = view.findViewById(R.id.dragHandle) // 🔥 puntitos
+        val dragHandle: ImageView = view.findViewById(R.id.dragHandle) // puntitos
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -35,7 +36,6 @@ class DescripcionAdapter(
     override fun getItemCount(): Int = photos.size
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-
         val foto = photos[position]
 
         // ✅ Imagen
@@ -44,17 +44,26 @@ class DescripcionAdapter(
         // ✅ Descripción
         holder.input.setText(foto.descripcion)
 
-        holder.input.addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) {
-                val pos = holder.adapterPosition
-                if (pos != RecyclerView.NO_POSITION) {
-                    photos[pos].descripcion = s.toString()
+        // Si no es editable, deshabilitamos la edición
+        if (!isEditable) {
+            holder.input.isFocusable = false
+            holder.input.isClickable = false
+            holder.input.isCursorVisible = false
+            holder.input.setBackgroundColor(holder.itemView.context.getColor(android.R.color.transparent))  // Sin borde
+        } else {
+            // Si es editable, permitimos edición y mostramos el TextWatcher
+            holder.input.addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable?) {
+                    val pos = holder.adapterPosition
+                    if (pos != RecyclerView.NO_POSITION) {
+                        photos[pos].descripcion = s.toString()
+                    }
                 }
-            }
 
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        })
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            })
+        }
 
         // 🔥 DRAG SOLO DESDE LOS PUNTITOS
         holder.dragHandle.setOnTouchListener { _, _ ->
