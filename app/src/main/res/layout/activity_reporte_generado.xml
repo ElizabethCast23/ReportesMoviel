@@ -11,19 +11,26 @@
         android:layout_height="wrap_content"
         android:text="Reporte generado"
         android:textSize="18sp"
-        android:paddingBottom="16dp"/>
+        android:paddingBottom="16dp" />
 
     <Button
-        android:id="@+id/btnCompartir"
+        android:id="@+id/btnCompartirPdf"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Compartir reporte"/>
+        android:text="Compartir PDF" />
+
+    <Button
+        android:id="@+id/btnCompartirWord"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Compartir Word"
+        android:layout_marginTop="12dp" />
 
     <Button
         android:id="@+id/btnNuevoReporte"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Nuevo reporte"
-        android:layout_marginTop="16dp"/>
+        android:layout_marginTop="16dp" />
 
 </LinearLayout>

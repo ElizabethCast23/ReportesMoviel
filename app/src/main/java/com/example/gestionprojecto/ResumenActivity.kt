@@ -7,9 +7,9 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,64 +43,124 @@ class ResumenActivity : AppCompatActivity() {
         txtTotalPaginas.text = "Total de páginas: $totalPaginas"
 
         btnGenerarReporte.setOnClickListener {
-            try {
-                val fotos = DescripcionActivity.photosList
 
-                if (fotos.isEmpty()) {
-                    Toast.makeText(this, "No hay fotos para generar el reporte", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
+            val loadingDialog = AlertDialog.Builder(this)
+                .setTitle("Generando reporte")
+                .setMessage("Espere un momento...")
+                .setView(ProgressBar(this))
+                .setCancelable(false)
+                .create()
+
+            loadingDialog.show()
+            btnGenerarReporte.isEnabled = false
+
+            Thread {
+                try {
+                    val fotos = DescripcionActivity.photosList
+
+                    if (fotos.isEmpty()) {
+                        runOnUiThread {
+                            loadingDialog.dismiss()
+                            btnGenerarReporte.isEnabled = true
+                            Toast.makeText(
+                                this,
+                                "No hay fotos para generar el reporte",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        return@Thread
+                    }
+
+                    val documentsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                    val pdfDir = File(documentsDir, "PDF")
+                    val wordDir = File(documentsDir, "WORD")
+
+                    if (!pdfDir.exists()) pdfDir.mkdirs()
+                    if (!wordDir.exists()) wordDir.mkdirs()
+
+                    val timestamp = SimpleDateFormat(
+                        "yyyyMMdd_HHmmss",
+                        Locale.getDefault()
+                    ).format(Date())
+
+                    var pdfFile: File? = null
+                    var wordFile: File? = null
+
+                    when (formato) {
+                        "PDF" -> {
+                            pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
+                            ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+                        }
+
+                        "WORD" -> {
+                            wordFile = File(wordDir, "Reporte_$timestamp.docx")
+                            ReporteWordGenerator.generarWordReport(
+                                fotos,
+                                plantilla,
+                                wordFile,
+                                this
+                            )
+                        }
+
+                        "BOTH" -> {
+                            pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
+                            wordFile = File(wordDir, "Reporte_$timestamp.docx")
+
+                            ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+
+                            ReporteWordGenerator.generarWordReport(
+                                fotos,
+                                plantilla,
+                                wordFile,
+                                this
+                            )
+                        }
+
+                        else -> {
+                            throw Exception("Formato no válido")
+                        }
+                    }
+
+                    runOnUiThread {
+                        loadingDialog.dismiss()
+                        btnGenerarReporte.isEnabled = true
+
+                        val mensaje = when (formato) {
+                            "PDF" -> "PDF generado: ${pdfFile?.name}"
+                            "WORD" -> "Word generado: ${wordFile?.name}"
+                            "BOTH" -> "PDF y Word generados correctamente"
+                            else -> "Reporte generado"
+                        }
+
+                        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+
+                        val intent = Intent(this, ReporteGeneradoActivity::class.java)
+
+                        pdfFile?.let {
+                            intent.putExtra("pdfFile", it)
+                        }
+
+                        wordFile?.let {
+                            intent.putExtra("wordFile", it)
+                        }
+
+                        startActivity(intent)
+                    }
+
+                } catch (e: Exception) {
+                    e.printStackTrace()
+
+                    runOnUiThread {
+                        loadingDialog.dismiss()
+                        btnGenerarReporte.isEnabled = true
+                        Toast.makeText(
+                            this,
+                            "Error: ${e.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
-
-                val documentsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
-                val pdfDir = File(documentsDir, "PDF")
-                val wordDir = File(documentsDir, "WORD")
-
-                if (!pdfDir.exists()) pdfDir.mkdirs()
-                if (!wordDir.exists()) wordDir.mkdirs()
-
-                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                var pdfFile: File? = null
-                var wordFile: File? = null
-
-                when (formato) {
-                    "PDF" -> {
-                        pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
-                        ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
-                    }
-                    "WORD" -> {
-                        wordFile = File(wordDir, "Reporte_$timestamp.docx")
-                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile, this)
-                    }
-                    "BOTH" -> {
-                        pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
-                        wordFile = File(wordDir, "Reporte_$timestamp.docx")
-                        ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
-                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile, this)
-                    }
-                    else -> {
-                        throw Exception("Formato no válido")
-                    }
-                }
-
-                val mensaje = when (formato) {
-                    "PDF" -> "PDF generado: ${pdfFile?.name}"
-                    "WORD" -> "Word generado: ${wordFile?.name}"
-                    "BOTH" -> "PDF y Word generados correctamente"
-                    else -> "Reporte generado"
-                }
-
-                Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
-
-                val intent = Intent(this, ReporteGeneradoActivity::class.java)
-                pdfFile?.let { intent.putExtra("pdfFile", it) }
-                wordFile?.let { intent.putExtra("wordFile", it) }
-
-                startActivity(intent)
-
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-            }
+            }.start()
         }
     }
 
