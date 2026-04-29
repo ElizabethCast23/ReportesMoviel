@@ -1,224 +1,263 @@
 package com.example.gestionprojecto
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import org.apache.poi.xwpf.usermodel.*
 import org.apache.poi.util.Units
-import java.io.File
-import java.io.FileOutputStream
+import java.io.*
 import java.text.SimpleDateFormat
 import java.util.*
+import org.apache.poi.wp.usermodel.HeaderFooterType
+import java.math.BigInteger
 
 object ReporteWordGenerator {
 
-    fun generarWordReport(fotos: List<Foto>, plantilla: String, wordFile: File) {
+    fun generarWordReport(fotos: List<Foto>, plantilla: String, wordFile: File, context: Context) {
         val document = XWPFDocument()
         val formatoFecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
-        var index = 0
+        // =========================
+        // HEADER (imagen derecha)
+        // =========================
+        try {
+            val header = document.createHeader(HeaderFooterType.DEFAULT)
+            val paragraph = header.createParagraph()
+            paragraph.alignment = ParagraphAlignment.RIGHT
 
-        // Crear una tabla de 4 filas x 2 columnas (2x4)
-        var table = document.createTable(4, 2)
-        val anchoUtil = 9360  // Ancho de las celdas
+            val run = paragraph.createRun()
+            val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            val inputStream = ByteArrayInputStream(stream.toByteArray())
+
+            run.addPicture(
+                inputStream,
+                XWPFDocument.PICTURE_TYPE_PNG,
+                "encabezado_pag.png",
+                Units.toEMU(112.0),
+                Units.toEMU(43.0)
+            )
+
+            inputStream.close()
+            stream.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // =========================
+        // TÍTULO DEL DOCUMENTO
+        // =========================
+        val titulo = document.createParagraph()
+        titulo.alignment = ParagraphAlignment.CENTER
+        titulo.spacingBefore = 0
+        titulo.spacingAfter = 100
+
+        val runTitulo = titulo.createRun()
+        runTitulo.isBold = true
+        runTitulo.fontSize = 16
+        runTitulo.color = "273579"
+        runTitulo.setText("REPORTE FOTOGRÁFICO")
+
+        // =========================
+        // FOOTER (línea + imagen izquierda)
+        // =========================
+        try {
+            val footer = document.createFooter(HeaderFooterType.DEFAULT)
+
+            val linea = footer.createParagraph()
+            linea.borderTop = Borders.SINGLE
+            linea.spacingAfter = 100
+
+            val paragraph = footer.createParagraph()
+            paragraph.alignment = ParagraphAlignment.LEFT
+
+            val run = paragraph.createRun()
+            val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            val inputStream = ByteArrayInputStream(stream.toByteArray())
+
+            run.addPicture(
+                inputStream,
+                XWPFDocument.PICTURE_TYPE_PNG,
+                "pie_pag.png",
+                Units.toEMU(173.0),
+                Units.toEMU(35.0)
+            )
+
+            inputStream.close()
+            stream.close()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
+        // =========================
+        // CONFIGURACIÓN DE PLANTILLA
+        // =========================
+        val imagenesPorPagina = if (plantilla == "6") 6 else 4
+        val columnas = 2
+        val filas = if (plantilla == "6") 6 else 4
+
+        var table = document.createTable(filas, columnas)
+
+        val anchoUtil = 9360
         table.width = anchoUtil
 
-        // Ajustar el ancho de las celdas
-        for (row in table.rows) {
-            for (cell in row.tableCells) {
-                val tcPr = cell.ctTc.addNewTcPr()
-                val tcW = tcPr.addNewTcW()
-                tcW.w = java.math.BigInteger.valueOf((anchoUtil / 2).toLong()) // Dividir el ancho en 2 columnas
-            }
-        }
+        configurarTabla(table, anchoUtil, columnas)
 
-        val altoUtil = 15840  // Altura útil para las filas
-        val altoFila = altoUtil / 4  // Cuatro filas en total
-        for (row in table.rows) {
-            row.height = altoFila
-        }
+        val altoFilaTexto = if (plantilla == "6") 650 else 900
+        val altoFilaImagen = if (plantilla == "6") 2600 else 4300
 
-        // Llenar la tabla con las fotos y sus descripciones
+        aplicarAlturas(table, altoFilaTexto, altoFilaImagen)
+
+        val anchoImagen = if (plantilla == "6") 220.0 else 235.0
+        val altoImagen = if (plantilla == "6") 120.0 else 175.0
+
+        // =========================
+        // LLENADO DE TABLA
+        // =========================
+        var index = 0
+
         while (index < fotos.size) {
+
+            val posicionEnPagina = index % imagenesPorPagina
+            val filaBase = (posicionEnPagina / 2) * 2
+            val columna = posicionEnPagina % 2
             val foto = fotos[index]
 
-            // Fila 1 (cuadrante A: Descripción 1)
-            val cell1 = table.getRow(0).getCell(0)
-            val pText1 = cell1.addParagraph()
-            pText1.alignment = ParagraphAlignment.CENTER
-            val runText1 = pText1.createRun()
-            runText1.isBold = true
-            runText1.fontSize = 10
-            runText1.setText("FIG. ${index + 1}: ${foto.descripcion}")
-            runText1.addBreak()
-            runText1.isBold = false
-            runText1.fontSize = 9
-            runText1.setText("Fecha: ${formatoFecha.format(Date(foto.fechaHora))}")
+            // =========================
+            // CELDA DE DESCRIPCIÓN
+            // =========================
+            val cellDesc = table.getRow(filaBase).getCell(columna)
+            limpiarCelda(cellDesc)
 
-            // Fila 1 (cuadrante B: Descripción 2)
-            if (index + 1 < fotos.size) {
-                val foto2 = fotos[index + 1]
+            cellDesc.verticalAlignment = XWPFTableCell.XWPFVertAlign.CENTER
 
-                val cell2 = table.getRow(0).getCell(1)
-                val pText2 = cell2.addParagraph()
-                pText2.alignment = ParagraphAlignment.CENTER
-                val runText2 = pText2.createRun()
-                runText2.isBold = true
-                runText2.fontSize = 10
-                runText2.setText("FIG. ${index + 2}: ${foto2.descripcion}")
-                runText2.addBreak()
-                runText2.isBold = false
-                runText2.fontSize = 9
-                runText2.setText("Fecha: ${formatoFecha.format(Date(foto2.fechaHora))}")
-            }
+            val pText = cellDesc.addParagraph()
+            pText.alignment = ParagraphAlignment.LEFT
+            pText.spacingBefore = 0
+            pText.spacingAfter = 0
 
-            // Fila 2 (cuadrante C: Foto 1)
-            val cell3 = table.getRow(1).getCell(0)
-            val pImg1 = cell3.addParagraph()
-            pImg1.alignment = ParagraphAlignment.CENTER
-            val runImg1 = pImg1.createRun()
+            val runText = pText.createRun()
+            runText.isBold = true
+            runText.fontSize = 10
+            runText.setText("FIG. ${index + 1}: ${foto.descripcion}")
+            runText.addBreak()
+
+            runText.isBold = false
+            runText.fontSize = 9
+            runText.setText("Fecha: ${formatoFecha.format(Date(foto.fechaHora))}")
+
+            // =========================
+            // CELDA DE IMAGEN
+            // =========================
+            val cellImg = table.getRow(filaBase + 1).getCell(columna)
+            limpiarCelda(cellImg)
+
+            cellImg.verticalAlignment = XWPFTableCell.XWPFVertAlign.CENTER
+
+            val pImg = cellImg.addParagraph()
+            pImg.alignment = ParagraphAlignment.CENTER
+            pImg.spacingBefore = 0
+            pImg.spacingAfter = 0
+
+            val runImg = pImg.createRun()
 
             try {
-                val stream = java.io.ByteArrayOutputStream()
-                foto.bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)
-                val inputStream = java.io.ByteArrayInputStream(stream.toByteArray())
-                val ancho = 200.0
-                val alto = 160.0
-                runImg1.addPicture(inputStream, XWPFDocument.PICTURE_TYPE_JPEG, "img.jpg", Units.toEMU(ancho), Units.toEMU(alto))
+                val stream = ByteArrayOutputStream()
+                foto.bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+                val inputStream = ByteArrayInputStream(stream.toByteArray())
+
+                runImg.addPicture(
+                    inputStream,
+                    XWPFDocument.PICTURE_TYPE_JPEG,
+                    "img_${index + 1}.jpg",
+                    Units.toEMU(anchoImagen),
+                    Units.toEMU(altoImagen)
+                )
+
                 inputStream.close()
                 stream.close()
             } catch (e: Exception) {
                 e.printStackTrace()
             }
 
-            // Fila 2 (cuadrante D: Foto 2)
-            if (index + 1 < fotos.size) {
-                val foto2 = fotos[index + 1]
+            index++
 
-                val cell4 = table.getRow(1).getCell(1)
-                val pImg2 = cell4.addParagraph()
-                pImg2.alignment = ParagraphAlignment.CENTER
-                val runImg2 = pImg2.createRun()
-
-                try {
-                    val stream = java.io.ByteArrayOutputStream()
-                    foto2.bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)
-                    val inputStream = java.io.ByteArrayInputStream(stream.toByteArray())
-                    val ancho = 200.0
-                    val alto = 160.0
-                    runImg2.addPicture(inputStream, XWPFDocument.PICTURE_TYPE_JPEG, "img.jpg", Units.toEMU(ancho), Units.toEMU(alto))
-                    inputStream.close()
-                    stream.close()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-
-            index += 2
-
-            // Fila 3 (cuadrante E: Descripción 3)
-            if (index < fotos.size) {
-                val foto3 = fotos[index]
-
-                val cell5 = table.getRow(2).getCell(0)
-                val pText3 = cell5.addParagraph()
-                pText3.alignment = ParagraphAlignment.CENTER
-                val runText3 = pText3.createRun()
-                runText3.isBold = true
-                runText3.fontSize = 10
-                runText3.setText("FIG. ${index + 1}: ${foto3.descripcion}")
-                runText3.addBreak()
-                runText3.isBold = false
-                runText3.fontSize = 9
-                runText3.setText("Fecha: ${formatoFecha.format(Date(foto3.fechaHora))}")
-            }
-
-            // Fila 3 (cuadrante F: Descripción 4)
-            if (index + 1 < fotos.size) {
-                val foto4 = fotos[index + 1]
-
-                val cell6 = table.getRow(2).getCell(1)
-                val pText4 = cell6.addParagraph()
-                pText4.alignment = ParagraphAlignment.CENTER
-                val runText4 = pText4.createRun()
-                runText4.isBold = true
-                runText4.fontSize = 10
-                runText4.setText("FIG. ${index + 2}: ${foto4.descripcion}")
-                runText4.addBreak()
-                runText4.isBold = false
-                runText4.fontSize = 9
-                runText4.setText("Fecha: ${formatoFecha.format(Date(foto4.fechaHora))}")
-            }
-
-            // Fila 4 (cuadrante G: Foto 3)
-            if (index < fotos.size) {
-                val foto3 = fotos[index]
-
-                val cell7 = table.getRow(3).getCell(0)
-                val pImg3 = cell7.addParagraph()
-                pImg3.alignment = ParagraphAlignment.CENTER
-                val runImg3 = pImg3.createRun()
-
-                try {
-                    val stream = java.io.ByteArrayOutputStream()
-                    foto3.bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)
-                    val inputStream = java.io.ByteArrayInputStream(stream.toByteArray())
-                    val ancho = 200.0
-                    val alto = 160.0
-                    runImg3.addPicture(inputStream, XWPFDocument.PICTURE_TYPE_JPEG, "img.jpg", Units.toEMU(ancho), Units.toEMU(alto))
-                    inputStream.close()
-                    stream.close()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-
-            // Fila 4 (cuadrante H: Foto 4)
-            if (index + 1 < fotos.size) {
-                val foto4 = fotos[index + 1]
-
-                val cell8 = table.getRow(3).getCell(1)
-                val pImg4 = cell8.addParagraph()
-                pImg4.alignment = ParagraphAlignment.CENTER
-                val runImg4 = pImg4.createRun()
-
-                try {
-                    val stream = java.io.ByteArrayOutputStream()
-                    foto4.bitmap.compress(Bitmap.CompressFormat.JPEG, 100, stream)
-                    val inputStream = java.io.ByteArrayInputStream(stream.toByteArray())
-                    val ancho = 200.0
-                    val alto = 160.0
-                    runImg4.addPicture(inputStream, XWPFDocument.PICTURE_TYPE_JPEG, "img.jpg", Units.toEMU(ancho), Units.toEMU(alto))
-                    inputStream.close()
-                    stream.close()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-
-            index += 2
-
-            // Si hemos llenado las 4 celdas (una página de 4 imágenes), creamos un salto de página
-            if (index % 4 == 0 && index < fotos.size) {
+            // =========================
+            // NUEVA PÁGINA DE FOTOS
+            // =========================
+            if (index % imagenesPorPagina == 0 && index < fotos.size) {
                 document.createParagraph().createRun().addBreak(BreakType.PAGE)
-                // Re-creamos la tabla en la nueva página
-                table = document.createTable(4, 2)
-                // Ajustar el ancho de las celdas en la nueva tabla
-                for (row in table.rows) {
-                    for (cell in row.tableCells) {
-                        val tcPr = cell.ctTc.addNewTcPr()
-                        val tcW = tcPr.addNewTcW()
-                        tcW.w = java.math.BigInteger.valueOf((anchoUtil / 2).toLong()) // Dividir el ancho en 2 columnas
-                    }
-                }
-                for (row in table.rows) {
-                    row.height = altoFila
-                }
+
+                table = document.createTable(filas, columnas)
+                table.width = anchoUtil
+
+                configurarTabla(table, anchoUtil, columnas)
+                aplicarAlturas(table, altoFilaTexto, altoFilaImagen)
             }
         }
 
-        // Guardar el documento
+        // =========================
+        // HOJA FINAL: OBSERVACIONES
+        // =========================
+        if (fotos.isNotEmpty()) {
+            document.createParagraph().createRun().addBreak(BreakType.PAGE)
+
+            val tituloObs = document.createParagraph()
+            tituloObs.alignment = ParagraphAlignment.CENTER
+            tituloObs.spacingAfter = 300
+
+            val runTituloObs = tituloObs.createRun()
+            runTituloObs.isBold = true
+            runTituloObs.fontSize = 16
+            runTituloObs.color = "273579"
+            runTituloObs.setText("OBSERVACIONES")
+
+            for (i in fotos.indices) {
+                val parrafoObs = document.createParagraph()
+                parrafoObs.alignment = ParagraphAlignment.LEFT
+                parrafoObs.spacingAfter = 120
+
+                val runObs = parrafoObs.createRun()
+                runObs.fontSize = 11
+                runObs.setText("FIG. ${i + 1}: (${formatoFecha.format(Date(fotos[i].fechaHora))}):")
+            }
+        }
+
+        // =========================
+        // GUARDAR DOCUMENTO
+        // =========================
         val outputStream = FileOutputStream(wordFile)
         document.write(outputStream)
         outputStream.close()
         document.close()
+    }
+
+    private fun configurarTabla(table: XWPFTable, anchoUtil: Int, columnas: Int) {
+        for (row in table.rows) {
+            for (cell in row.tableCells) {
+                val tcPr = cell.ctTc.addNewTcPr()
+                val tcW = tcPr.addNewTcW()
+                tcW.w = BigInteger.valueOf((anchoUtil / columnas).toLong())
+            }
+        }
+    }
+
+    private fun aplicarAlturas(table: XWPFTable, altoTexto: Int, altoImagen: Int) {
+        for (i in table.rows.indices) {
+            table.getRow(i).height = if (i % 2 == 0) {
+                altoTexto
+            } else {
+                altoImagen
+            }
+        }
+    }
+
+    private fun limpiarCelda(cell: XWPFTableCell) {
+        while (cell.paragraphs.size > 0) {
+            cell.removeParagraph(0)
+        }
     }
 }

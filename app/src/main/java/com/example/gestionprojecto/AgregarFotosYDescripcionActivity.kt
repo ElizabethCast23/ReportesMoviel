@@ -173,4 +173,10 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     private fun updatePhotoCount() {
         indicatorText.text = "Fotos: ${photos.size}"
     }
+
+    override fun onSupportNavigateUp(): Boolean {
+        onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
 }

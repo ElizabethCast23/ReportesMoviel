@@ -69,13 +69,13 @@ class ResumenActivity : AppCompatActivity() {
                     }
                     "WORD" -> {
                         wordFile = File(wordDir, "Reporte_$timestamp.docx")
-                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile)
+                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile, this)
                     }
                     "BOTH" -> {
                         pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
                         wordFile = File(wordDir, "Reporte_$timestamp.docx")
                         ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
-                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile)
+                        ReporteWordGenerator.generarWordReport(fotos, plantilla, wordFile, this)
                     }
                     else -> {
                         throw Exception("Formato no válido")
