@@ -14,7 +14,7 @@
         android:id="@+id/avisoTitulo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="¡Ordena las imágenes!"
+        android:text="Ordena las imágenes"
         android:textSize="18sp"
         android:textColor="#273579"
         android:textStyle="bold"
