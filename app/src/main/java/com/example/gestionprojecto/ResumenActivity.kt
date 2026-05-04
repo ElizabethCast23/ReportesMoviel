@@ -3,7 +3,12 @@ package com.example.gestionprojecto
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
+import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -21,16 +26,25 @@ class ResumenActivity : AppCompatActivity() {
     private lateinit var txtFormato: TextView
     private lateinit var txtTotalPaginas: TextView
     private lateinit var btnGenerarReporte: Button
+    private lateinit var edtNombreArchivo: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_resumen)
+
+        val prefs = getSharedPreferences("config", MODE_PRIVATE)
+        val noMostrarAviso = prefs.getBoolean("no_mostrar_aviso_nombre", false)
+
+        if (!noMostrarAviso) {
+            mostrarAvisoNombre(false)
+        }
 
         txtCantidadFotos = findViewById(R.id.txtCantidadFotos)
         txtPlantilla = findViewById(R.id.txtPlantilla)
         txtFormato = findViewById(R.id.txtFormato)
         txtTotalPaginas = findViewById(R.id.txtTotalPaginas)
         btnGenerarReporte = findViewById(R.id.btnGenerarReporte)
+        edtNombreArchivo = findViewById(R.id.edtNombreArchivo)
 
         val cantidadFotos = intent.getIntExtra("cantidadFotos", 0)
         val plantilla = intent.getStringExtra("plantilla") ?: "4"
@@ -43,124 +57,203 @@ class ResumenActivity : AppCompatActivity() {
         txtTotalPaginas.text = "Total de páginas: $totalPaginas"
 
         btnGenerarReporte.setOnClickListener {
+            val nombreArchivo = edtNombreArchivo.text.toString().trim()
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
 
-            val loadingDialog = AlertDialog.Builder(this)
-                .setTitle("Generando reporte")
-                .setMessage("Espere un momento...")
-                .setView(ProgressBar(this))
-                .setCancelable(false)
-                .create()
+            val nombreFinal = if (nombreArchivo.isEmpty()) {
+                "Reporte_$timestamp"
+            } else {
+                nombreArchivo
+            }
 
-            loadingDialog.show()
-            btnGenerarReporte.isEnabled = false
+            AlertDialog.Builder(this)
+                .setTitle("Confirmar nombre de archivo")
+                .setMessage("El nombre del archivo será: $nombreFinal\n¿Está seguro?")
+                .setPositiveButton("Sí") { _, _ ->
 
-            Thread {
-                try {
-                    val fotos = DescripcionActivity.photosList
+                    val loadingDialog = AlertDialog.Builder(this)
+                        .setTitle("Generando reporte")
+                        .setMessage("Espere un momento...")
+                        .setView(ProgressBar(this))
+                        .setCancelable(false)
+                        .create()
 
-                    if (fotos.isEmpty()) {
-                        runOnUiThread {
-                            loadingDialog.dismiss()
-                            btnGenerarReporte.isEnabled = true
-                            Toast.makeText(
-                                this,
-                                "No hay fotos para generar el reporte",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                    loadingDialog.show()
+                    btnGenerarReporte.isEnabled = false
+
+                    Thread {
+                        try {
+                            val fotos = DescripcionActivity.photosList
+
+                            if (fotos.isEmpty()) {
+                                runOnUiThread {
+                                    loadingDialog.dismiss()
+                                    btnGenerarReporte.isEnabled = true
+                                    Toast.makeText(
+                                        this,
+                                        "No hay fotos para generar el reporte",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                                return@Thread
+                            }
+
+                            val documentsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                            val pdfDir = File(documentsDir, "PDF")
+                            val wordDir = File(documentsDir, "WORD")
+
+                            if (!pdfDir.exists()) pdfDir.mkdirs()
+                            if (!wordDir.exists()) wordDir.mkdirs()
+
+                            var pdfFile: File? = null
+                            var wordFile: File? = null
+
+                            val archivoPDF = File(pdfDir, "$nombreFinal.pdf")
+                            val archivoWord = File(wordDir, "$nombreFinal.docx")
+
+                            if (archivoPDF.exists() || archivoWord.exists()) {
+                                runOnUiThread {
+                                    loadingDialog.dismiss()
+                                    btnGenerarReporte.isEnabled = true
+
+                                    AlertDialog.Builder(this)
+                                        .setTitle("Archivo existente")
+                                        .setMessage("Ya existe un archivo con ese nombre. Por favor, ingrese otro nombre.")
+                                        .setPositiveButton("Aceptar", null)
+                                        .show()
+                                }
+                                return@Thread
+                            }
+
+                            when (formato) {
+                                "PDF" -> {
+                                    pdfFile = File(pdfDir, "$nombreFinal.pdf")
+                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+                                }
+
+                                "WORD" -> {
+                                    wordFile = File(wordDir, "$nombreFinal.docx")
+                                    ReporteWordGenerator.generarWordReport(
+                                        fotos,
+                                        plantilla,
+                                        wordFile,
+                                        this
+                                    )
+                                }
+
+                                "BOTH" -> {
+                                    pdfFile = File(pdfDir, "$nombreFinal.pdf")
+                                    wordFile = File(wordDir, "$nombreFinal.docx")
+
+                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+
+                                    ReporteWordGenerator.generarWordReport(
+                                        fotos,
+                                        plantilla,
+                                        wordFile,
+                                        this
+                                    )
+                                }
+
+                                else -> {
+                                    throw Exception("Formato no válido")
+                                }
+                            }
+
+                            runOnUiThread {
+                                loadingDialog.dismiss()
+                                btnGenerarReporte.isEnabled = true
+
+                                val mensaje = when (formato) {
+                                    "PDF" -> "PDF generado: ${pdfFile?.name}"
+                                    "WORD" -> "Word generado: ${wordFile?.name}"
+                                    "BOTH" -> "PDF y Word generados correctamente"
+                                    else -> "Reporte generado"
+                                }
+
+                                Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
+
+                                val intent = Intent(this, ReporteGeneradoActivity::class.java)
+
+                                pdfFile?.let {
+                                    intent.putExtra("pdfFile", it)
+                                }
+
+                                wordFile?.let {
+                                    intent.putExtra("wordFile", it)
+                                }
+
+                                startActivity(intent)
+                            }
+
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+
+                            runOnUiThread {
+                                loadingDialog.dismiss()
+                                btnGenerarReporte.isEnabled = true
+                                Toast.makeText(
+                                    this,
+                                    "Error: ${e.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
                         }
-                        return@Thread
-                    }
-
-                    val documentsDir = getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
-                    val pdfDir = File(documentsDir, "PDF")
-                    val wordDir = File(documentsDir, "WORD")
-
-                    if (!pdfDir.exists()) pdfDir.mkdirs()
-                    if (!wordDir.exists()) wordDir.mkdirs()
-
-                    val timestamp = SimpleDateFormat(
-                        "yyyyMMdd_HHmmss",
-                        Locale.getDefault()
-                    ).format(Date())
-
-                    var pdfFile: File? = null
-                    var wordFile: File? = null
-
-                    when (formato) {
-                        "PDF" -> {
-                            pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
-                            ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
-                        }
-
-                        "WORD" -> {
-                            wordFile = File(wordDir, "Reporte_$timestamp.docx")
-                            ReporteWordGenerator.generarWordReport(
-                                fotos,
-                                plantilla,
-                                wordFile,
-                                this
-                            )
-                        }
-
-                        "BOTH" -> {
-                            pdfFile = File(pdfDir, "Reporte_$timestamp.pdf")
-                            wordFile = File(wordDir, "Reporte_$timestamp.docx")
-
-                            ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
-
-                            ReporteWordGenerator.generarWordReport(
-                                fotos,
-                                plantilla,
-                                wordFile,
-                                this
-                            )
-                        }
-
-                        else -> {
-                            throw Exception("Formato no válido")
-                        }
-                    }
-
-                    runOnUiThread {
-                        loadingDialog.dismiss()
-                        btnGenerarReporte.isEnabled = true
-
-                        val mensaje = when (formato) {
-                            "PDF" -> "PDF generado: ${pdfFile?.name}"
-                            "WORD" -> "Word generado: ${wordFile?.name}"
-                            "BOTH" -> "PDF y Word generados correctamente"
-                            else -> "Reporte generado"
-                        }
-
-                        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
-
-                        val intent = Intent(this, ReporteGeneradoActivity::class.java)
-
-                        pdfFile?.let {
-                            intent.putExtra("pdfFile", it)
-                        }
-
-                        wordFile?.let {
-                            intent.putExtra("wordFile", it)
-                        }
-
-                        startActivity(intent)
-                    }
-
-                } catch (e: Exception) {
-                    e.printStackTrace()
-
-                    runOnUiThread {
-                        loadingDialog.dismiss()
-                        btnGenerarReporte.isEnabled = true
-                        Toast.makeText(
-                            this,
-                            "Error: ${e.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                    }.start()
                 }
-            }.start()
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+    }
+
+    private fun mostrarAvisoNombre(forzarDesmarcado: Boolean) {
+        val prefs = getSharedPreferences("config", MODE_PRIVATE)
+
+        val view = LayoutInflater.from(this).inflate(R.layout.aviso_nombre, null)
+        val checkBox = view.findViewById<CheckBox>(R.id.ckNoMostrarDeNuevo)
+
+        if (forzarDesmarcado) {
+            checkBox.isChecked = false
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(view)
+            .setCancelable(false)
+            .setPositiveButton("Entendido") { dialogInterface, _ ->
+
+                prefs.edit()
+                    .putBoolean("no_mostrar_aviso_nombre", checkBox.isChecked)
+                    .apply()
+
+                dialogInterface.dismiss()
+            }
+            .create()
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        menu?.add("ⓘ")?.apply {
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.title) {
+            "ⓘ" -> {
+                val prefs = getSharedPreferences("config", MODE_PRIVATE)
+
+                prefs.edit()
+                    .putBoolean("no_mostrar_aviso_nombre", false)
+                    .apply()
+
+                mostrarAvisoNombre(forzarDesmarcado = true)
+                true
+            }
+
+            else -> super.onOptionsItemSelected(item)
         }
     }
 
