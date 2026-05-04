@@ -1,0 +1,40 @@
+<!-- aviso_nombre.xml -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:gravity="center"
+    android:background="#FFFFFF">
+
+    <!-- Título -->
+    <TextView
+        android:id="@+id/txtAvisoTitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Aviso"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:textColor="#000000" />
+
+    <!-- Mensaje -->
+    <TextView
+        android:id="@+id/txtAvisoMensaje"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="No es necesario ingresar un nombre para el archivo."
+        android:textSize="16sp"
+        android:layout_marginTop="8dp"
+        android:textColor="#333333" />
+
+    <!-- CheckBox para "No mostrar de nuevo" -->
+
+    <CheckBox
+        android:id="@+id/ckNoMostrarDeNuevo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="No mostrar de nuevo"
+        android:textSize="12sp"
+        android:textColor="#273579"/>
+
+</LinearLayout>
