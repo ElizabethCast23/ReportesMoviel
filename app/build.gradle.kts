@@ -72,4 +72,5 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     implementation("org.apache.poi:poi-ooxml:5.2.5")
     implementation("org.apache.poi:poi:5.2.5")
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
 }

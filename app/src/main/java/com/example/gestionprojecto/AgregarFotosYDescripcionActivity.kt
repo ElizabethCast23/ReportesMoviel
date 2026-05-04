@@ -1,11 +1,14 @@
 package com.example.gestionprojecto
 
-import android.app.Activity
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Button
 import android.widget.TextView
@@ -14,11 +17,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.exifinterface.media.ExifInterface
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import java.io.File
-import android.content.pm.PackageManager
 
 class AgregarFotosYDescripcionActivity : AppCompatActivity() {
 
@@ -29,12 +32,15 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     private lateinit var indicatorText: TextView
 
     private val photos = mutableListOf<Foto>()
+
     private val REQUEST_CODE_CAMERA = 100
     private val REQUEST_CODE_GALLERY = 101
     private val REQUEST_IMAGE_CAPTURE = 1
+
     private lateinit var photoUri: Uri
 
-    private lateinit var itemTouchHelper: ItemTouchHelper  // Declaramos itemTouchHelper (Comentado más abajo)
+    // Lo dejamos nullable para evitar error si el drag está comentado/desactivado
+    private var itemTouchHelper: ItemTouchHelper? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,21 +56,28 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         gridView = findViewById(R.id.gridViewFotos)
         indicatorText = findViewById(R.id.indicatorText)
 
-        // Configuración del RecyclerView con GridLayoutManager
+        // Configuración del RecyclerView
         gridView.layoutManager = GridLayoutManager(this, 1)
 
+        val adapter = DescripcionAdapter(
+            photos,
+            object : DescripcionAdapter.OnStartDragListener {
+                override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
+                    // Si el drag está activado, inicia el movimiento.
+                    // Si está desactivado, no hace nada y evita que la app se cierre.
+                    itemTouchHelper?.startDrag(viewHolder)
+                }
+            },
+            isEditable = true
+        )
 
-        val adapter = DescripcionAdapter(photos, object : DescripcionAdapter.OnStartDragListener {
-            override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
-                // Iniciar el drag si lo necesitas
-                itemTouchHelper.startDrag(viewHolder)
-            }
-        }, isEditable = true) // Pasamos 'true' para permitir edición
-
-        // Configurar el RecyclerView con el Adapter
         gridView.adapter = adapter
 
-        // Configuración de ItemTouchHelper para mover las fotos -- Comentado para desactivar el drag and drop
+        // ==========================================================
+        // CONFIGURACIÓN DE ITEMTOUCHHELPER PARA MOVER LAS FOTOS
+        // Actualmente está comentado para desactivar el drag and drop.
+        // Si quieres volver a activar el ordenamiento, descomenta esto.
+        // ==========================================================
         /*
         itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
@@ -75,14 +88,25 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
                 viewHolder: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder
             ): Boolean {
-                // Lógica para mover elementos
+                val fromPosition = viewHolder.adapterPosition
+                val toPosition = target.adapterPosition
+
+                if (fromPosition != RecyclerView.NO_POSITION && toPosition != RecyclerView.NO_POSITION) {
+                    val movedItem = photos.removeAt(fromPosition)
+                    photos.add(toPosition, movedItem)
+                    recyclerView.adapter?.notifyItemMoved(fromPosition, toPosition)
+                    return true
+                }
+
+                return false
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 // No utilizamos swipe
             }
         })
-        itemTouchHelper.attachToRecyclerView(gridView)  // Comentado para desactivar el drag
+
+        itemTouchHelper?.attachToRecyclerView(gridView)
         */
 
         // Tomar foto
@@ -117,56 +141,189 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     }
 
     private fun arePermissionsGranted(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun requestPermissions() {
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CODE_CAMERA)
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.CAMERA),
+            REQUEST_CODE_CAMERA
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == REQUEST_CODE_CAMERA) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                dispatchTakePictureIntent()
+            } else {
+                Toast.makeText(this, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun createImageFile(): File {
-        val storageDir = getExternalFilesDir(null)
-        return File.createTempFile("JPEG_", ".jpg", storageDir)
+        val storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: filesDir
+
+        return File.createTempFile(
+            "JPEG_",
+            ".jpg",
+            storageDir
+        )
     }
 
     private fun dispatchTakePictureIntent() {
         val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+
         val photoFile = createImageFile()
+
         photoUri = FileProvider.getUriForFile(
             this,
             "com.example.gestionprojecto.fileprovider",
             photoFile
         )
+
         intent.putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
         startActivityForResult(intent, REQUEST_IMAGE_CAPTURE)
     }
 
     private fun dispatchSelectPictureIntent() {
-        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        val intent = Intent(
+            Intent.ACTION_PICK,
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        )
+
+        intent.type = "image/*"
+
         startActivityForResult(intent, REQUEST_CODE_GALLERY)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+
         if (resultCode == Activity.RESULT_OK) {
             when (requestCode) {
+
                 REQUEST_IMAGE_CAPTURE -> {
-                    // Obtener la imagen capturada por la cámara
-                    val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, photoUri)
-                    // Insertar la imagen al inicio de la lista
-                    photos.add(0, Foto(bitmap))  // Se agrega al inicio de la lista
+                    try {
+                        // Imagen tomada con cámara
+                        val bitmapOriginal = MediaStore.Images.Media.getBitmap(
+                            contentResolver,
+                            photoUri
+                        )
+
+                        // Corrige orientación vertical/horizontal usando EXIF
+                        val bitmapCorregido = corregirOrientacion(bitmapOriginal, photoUri)
+
+                        // Se agrega al inicio de la lista
+                        photos.add(0, Foto(bitmapCorregido))
+
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        Toast.makeText(
+                            this,
+                            "Error al cargar la foto tomada",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
+
                 REQUEST_CODE_GALLERY -> {
-                    // Obtener la imagen seleccionada de la galería
-                    val uri = data?.data
-                    val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, uri)
-                    // Insertar la imagen al inicio de la lista
-                    photos.add(0, Foto(bitmap))  // Se agrega al inicio de la lista
+                    try {
+                        val uri = data?.data
+
+                        if (uri != null) {
+                            // Imagen seleccionada de galería
+                            val bitmapOriginal = MediaStore.Images.Media.getBitmap(
+                                contentResolver,
+                                uri
+                            )
+
+                            // Corrige orientación vertical/horizontal usando EXIF
+                            val bitmapCorregido = corregirOrientacion(bitmapOriginal, uri)
+
+                            // Se agrega al inicio de la lista
+                            photos.add(0, Foto(bitmapCorregido))
+                        }
+
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                        Toast.makeText(
+                            this,
+                            "Error al cargar la foto de galería",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
-            // Notificar al RecyclerView que la lista de fotos ha cambiado
+
             gridView.adapter?.notifyDataSetChanged()
-            updatePhotoCount()  // Actualizar el contador de fotos
+            updatePhotoCount()
+        }
+    }
+
+    private fun corregirOrientacion(bitmap: Bitmap, imageUri: Uri): Bitmap {
+        return try {
+            val inputStream = contentResolver.openInputStream(imageUri)
+
+            if (inputStream == null) {
+                return bitmap
+            }
+
+            val exif = ExifInterface(inputStream)
+
+            val orientation = exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+
+            inputStream.close()
+
+            val matrix = Matrix()
+
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> {
+                    matrix.postRotate(90f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_180 -> {
+                    matrix.postRotate(180f)
+                }
+
+                ExifInterface.ORIENTATION_ROTATE_270 -> {
+                    matrix.postRotate(270f)
+                }
+            }
+
+            if (matrix.isIdentity) {
+                bitmap
+            } else {
+                Bitmap.createBitmap(
+                    bitmap,
+                    0,
+                    0,
+                    bitmap.width,
+                    bitmap.height,
+                    matrix,
+                    true
+                )
+            }
+
+        } catch (e: Exception) {
+            e.printStackTrace()
+            bitmap
         }
     }
 
@@ -181,5 +338,4 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         finish()
         return true
     }
-
 }
