@@ -26,7 +26,8 @@
             android:exported="false" />
         <activity
             android:name=".AgregarFotosYDescripcionActivity"
-            android:exported="false" /> <!-- Actividad que muestra el reporte generado -->
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ReporteGeneradoActivity"
             android:exported="false" /> <!-- Actividades de la aplicación -->

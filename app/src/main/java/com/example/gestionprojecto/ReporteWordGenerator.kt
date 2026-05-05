@@ -1,24 +1,28 @@
 package com.example.gestionprojecto
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.*
 import org.apache.poi.xwpf.usermodel.*
 import org.apache.poi.util.Units
+import org.apache.poi.wp.usermodel.HeaderFooterType
 import java.io.*
+import java.math.BigInteger
 import java.text.SimpleDateFormat
 import java.util.*
-import org.apache.poi.wp.usermodel.HeaderFooterType
-import java.math.BigInteger
 
 object ReporteWordGenerator {
 
-    fun generarWordReport(fotos: List<Foto>, plantilla: String, wordFile: File, context: Context) {
+    fun generarWordReport(
+        fotos: List<Foto>,
+        plantilla: String,
+        wordFile: File,
+        context: Context
+    ) {
         val document = XWPFDocument()
         val formatoFecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
         // =========================
-        // HEADER (imagen derecha)
+        // HEADER
         // =========================
         try {
             val header = document.createHeader(HeaderFooterType.DEFAULT)
@@ -29,6 +33,7 @@ object ReporteWordGenerator {
             val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
             val stream = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+
             val inputStream = ByteArrayInputStream(stream.toByteArray())
 
             run.addPicture(
@@ -46,7 +51,7 @@ object ReporteWordGenerator {
         }
 
         // =========================
-        // TÍTULO DEL DOCUMENTO
+        // TÍTULO
         // =========================
         val titulo = document.createParagraph()
         titulo.alignment = ParagraphAlignment.CENTER
@@ -60,7 +65,7 @@ object ReporteWordGenerator {
         runTitulo.setText("REPORTE FOTOGRÁFICO")
 
         // =========================
-        // FOOTER (línea + imagen izquierda)
+        // FOOTER
         // =========================
         try {
             val footer = document.createFooter(HeaderFooterType.DEFAULT)
@@ -76,6 +81,7 @@ object ReporteWordGenerator {
             val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
             val stream = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+
             val inputStream = ByteArrayInputStream(stream.toByteArray())
 
             run.addPicture(
@@ -93,46 +99,45 @@ object ReporteWordGenerator {
         }
 
         // =========================
-        // CONFIGURACIÓN DE PLANTILLA
+        // CONFIGURACIÓN
         // =========================
         val imagenesPorPagina = if (plantilla == "6") 6 else 4
         val columnas = 2
         val filas = if (plantilla == "6") 6 else 4
 
-        var table = document.createTable(filas, columnas)
-
         val anchoUtil = 9360
-        table.width = anchoUtil
 
-        configurarTabla(table, anchoUtil, columnas)
+        val anchoImagen = if (plantilla == "6") 235.0 else 255.0
+        val altoImagen = if (plantilla == "6") 145.0 else 210.0
 
-        val altoFilaTexto = if (plantilla == "6") 650 else 900
-        val altoFilaImagen = if (plantilla == "6") 2600 else 4300
+        var table = crearTablaBase(
+            document = document,
+            filas = filas,
+            columnas = columnas,
+            anchoUtil = anchoUtil,
+            plantilla = plantilla
+        )
 
-        aplicarAlturas(table, altoFilaTexto, altoFilaImagen)
-
-        val anchoImagen = if (plantilla == "6") 220.0 else 235.0
-        val altoImagen = if (plantilla == "6") 120.0 else 175.0
-
-        // =========================
-        // LLENADO DE TABLA
-        // =========================
         var index = 0
 
         while (index < fotos.size) {
-
             val posicionEnPagina = index % imagenesPorPagina
             val filaBase = (posicionEnPagina / 2) * 2
             val columna = posicionEnPagina % 2
             val foto = fotos[index]
 
             // =========================
-            // CELDA DE DESCRIPCIÓN
+            // CELDA DESCRIPCIÓN DINÁMICA
             // =========================
             val cellDesc = table.getRow(filaBase).getCell(columna)
             limpiarCelda(cellDesc)
+            configurarCelda(cellDesc)
 
-            cellDesc.verticalAlignment = XWPFTableCell.XWPFVertAlign.CENTER
+            val descripcion = if (foto.descripcion.isBlank()) {
+                "Sin descripción"
+            } else {
+                foto.descripcion
+            }
 
             val pText = cellDesc.addParagraph()
             pText.alignment = ParagraphAlignment.LEFT
@@ -141,21 +146,15 @@ object ReporteWordGenerator {
 
             val runText = pText.createRun()
             runText.isBold = true
-            runText.fontSize = 10
-            runText.setText("FIG. ${index + 1}: ${foto.descripcion}")
-            runText.addBreak()
-
-            runText.isBold = false
-            runText.fontSize = 9
-            runText.setText("Fecha: ${formatoFecha.format(Date(foto.fechaHora))}")
+            runText.fontSize = if (plantilla == "6") 8 else 10
+            runText.setText("FIG. ${index + 1}: $descripcion")
 
             // =========================
-            // CELDA DE IMAGEN
+            // CELDA IMAGEN CON FECHA DENTRO
             // =========================
             val cellImg = table.getRow(filaBase + 1).getCell(columna)
             limpiarCelda(cellImg)
-
-            cellImg.verticalAlignment = XWPFTableCell.XWPFVertAlign.CENTER
+            configurarCelda(cellImg)
 
             val pImg = cellImg.addParagraph()
             pImg.alignment = ParagraphAlignment.CENTER
@@ -165,8 +164,15 @@ object ReporteWordGenerator {
             val runImg = pImg.createRun()
 
             try {
+                val bitmapConFecha = agregarFechaHoraAFoto(
+                    bitmap = foto.bitmap,
+                    fechaHora = foto.fechaHora,
+                    formatoFecha = formatoFecha
+                )
+
                 val stream = ByteArrayOutputStream()
-                foto.bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+                bitmapConFecha.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+
                 val inputStream = ByteArrayInputStream(stream.toByteArray())
 
                 runImg.addPicture(
@@ -186,16 +192,18 @@ object ReporteWordGenerator {
             index++
 
             // =========================
-            // NUEVA PÁGINA DE FOTOS
+            // NUEVA PÁGINA
             // =========================
             if (index % imagenesPorPagina == 0 && index < fotos.size) {
                 document.createParagraph().createRun().addBreak(BreakType.PAGE)
 
-                table = document.createTable(filas, columnas)
-                table.width = anchoUtil
-
-                configurarTabla(table, anchoUtil, columnas)
-                aplicarAlturas(table, altoFilaTexto, altoFilaImagen)
+                table = crearTablaBase(
+                    document = document,
+                    filas = filas,
+                    columnas = columnas,
+                    anchoUtil = anchoUtil,
+                    plantilla = plantilla
+                )
             }
         }
 
@@ -226,38 +234,119 @@ object ReporteWordGenerator {
             }
         }
 
-        // =========================
-        // GUARDAR DOCUMENTO
-        // =========================
         val outputStream = FileOutputStream(wordFile)
         document.write(outputStream)
         outputStream.close()
         document.close()
     }
 
-    private fun configurarTabla(table: XWPFTable, anchoUtil: Int, columnas: Int) {
+    private fun crearTablaBase(
+        document: XWPFDocument,
+        filas: Int,
+        columnas: Int,
+        anchoUtil: Int,
+        plantilla: String
+    ): XWPFTable {
+        val table = document.createTable(filas, columnas)
+        table.width = anchoUtil
+
+        configurarTabla(table, anchoUtil, columnas)
+        aplicarAlturas(table, plantilla)
+
+        return table
+    }
+
+    private fun configurarTabla(
+        table: XWPFTable,
+        anchoUtil: Int,
+        columnas: Int
+    ) {
         for (row in table.rows) {
             for (cell in row.tableCells) {
-                val tcPr = cell.ctTc.addNewTcPr()
-                val tcW = tcPr.addNewTcW()
+                configurarCelda(cell)
+
+                val tcPr = cell.ctTc.tcPr ?: cell.ctTc.addNewTcPr()
+                val tcW = tcPr.tcW ?: tcPr.addNewTcW()
                 tcW.w = BigInteger.valueOf((anchoUtil / columnas).toLong())
             }
         }
     }
 
-    private fun aplicarAlturas(table: XWPFTable, altoTexto: Int, altoImagen: Int) {
+    private fun aplicarAlturas(
+        table: XWPFTable,
+        plantilla: String
+    ) {
         for (i in table.rows.indices) {
-            table.getRow(i).height = if (i % 2 == 0) {
-                altoTexto
+            val row = table.getRow(i)
+
+            if (i % 2 == 0) {
+                // Descripción dinámica
+                row.height = 0
             } else {
-                altoImagen
+                // Imagen
+                row.height = if (plantilla == "6") 3300 else 4700
             }
         }
+    }
+
+    private fun configurarCelda(cell: XWPFTableCell) {
+        cell.verticalAlignment = XWPFTableCell.XWPFVertAlign.CENTER
+        cell.setVerticalAlignment(XWPFTableCell.XWPFVertAlign.CENTER)
     }
 
     private fun limpiarCelda(cell: XWPFTableCell) {
         while (cell.paragraphs.size > 0) {
             cell.removeParagraph(0)
         }
+    }
+
+    private fun agregarFechaHoraAFoto(
+        bitmap: Bitmap,
+        fechaHora: Long,
+        formatoFecha: SimpleDateFormat
+    ): Bitmap {
+        val nuevoBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(nuevoBitmap)
+
+        val texto = formatoFecha.format(Date(fechaHora))
+
+        val textSize = (nuevoBitmap.width * 0.055f).coerceAtLeast(38f)
+
+        val paintTexto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(6f, 3f, 3f, Color.BLACK)
+        }
+
+        val paintFondo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(180, 0, 0, 0)
+            style = Paint.Style.FILL
+        }
+
+        val padding = textSize * 0.40f
+        val textWidth = paintTexto.measureText(texto)
+        val textHeight = textSize
+
+        val left = nuevoBitmap.width - textWidth - padding * 2 - 25f
+        val top = nuevoBitmap.height - textHeight - padding * 2 - 25f
+        val right = nuevoBitmap.width - 25f
+        val bottom = nuevoBitmap.height - 25f
+
+        canvas.drawRoundRect(
+            RectF(left, top, right, bottom),
+            12f,
+            12f,
+            paintFondo
+        )
+
+        canvas.drawText(
+            texto,
+            left + padding,
+            bottom - padding,
+            paintTexto
+        )
+
+        return nuevoBitmap
     }
 }
