@@ -28,11 +28,10 @@ object ReportePdfGenerator {
         paginas.forEachIndexed { pageIndex, fotosPagina ->
             val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
             val page = pdfDocument.startPage(pageInfo)
-            val canvas = page.canvas
 
             dibujarPagina(
                 context = context,
-                canvas = canvas,
+                canvas = page.canvas,
                 fotosPagina = fotosPagina,
                 plantilla = plantilla,
                 pageWidth = pageWidth,
@@ -43,9 +42,6 @@ object ReportePdfGenerator {
             pdfDocument.finishPage(page)
         }
 
-        // =========================
-        // HOJA FINAL: OBSERVACIONES
-        // =========================
         val observacionesPageInfo =
             PdfDocument.PageInfo.Builder(pageWidth, pageHeight, paginas.size + 1).create()
 
@@ -92,13 +88,7 @@ object ReportePdfGenerator {
 
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(40, 40, 40)
-            textSize = 9.5f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-
-        val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(40, 40, 40)
-            textSize = 10f
+            textSize = if (plantilla == "6") 7.5f else 8.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
@@ -118,20 +108,12 @@ object ReportePdfGenerator {
             isDither = true
         }
 
-        // HEADER
         val headerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
-        val headerRect = RectF(
-            pageWidth - 132f,
-            15f,
-            pageWidth - 20f,
-            58f
-        )
+        val headerRect = RectF(pageWidth - 132f, 15f, pageWidth - 20f, 58f)
         canvas.drawBitmap(headerBitmap, null, headerRect, imagePaint)
 
-        // TÍTULO
         canvas.drawText("REPORTE FOTOGRÁFICO", pageWidth / 2f, 78f, titlePaint)
 
-        // TABLA
         val margin = 25f
         val tableTop = 95f
         val tableBottom = pageHeight - 55f
@@ -139,73 +121,100 @@ object ReportePdfGenerator {
         val tableHeight = tableBottom - tableTop
 
         val colWidth = tableWidth / 2f
-
         val grupos = if (plantilla == "6") 3 else 2
-
-        val altoTexto = if (plantilla == "6") 28f else 35f
-        val altoImagen = (tableHeight / grupos) - altoTexto
+        val rowHeight = tableHeight / grupos
 
         val fotosPorPagina = if (plantilla == "6") 6 else 4
+        val padding = 8f
+        val lineHeight = textPaint.textSize + 3f
 
-        for (i in fotosPagina.indices) {
-            val filaGrupo = i / 2
-            val columna = i % 2
+        for (grupo in 0 until grupos) {
+            val indexIzquierda = grupo * 2
+            val indexDerecha = grupo * 2 + 1
 
-            val left = margin + columna * colWidth
-            val right = left + colWidth
+            if (indexIzquierda >= fotosPagina.size) continue
 
-            val topTexto = tableTop + filaGrupo * (altoTexto + altoImagen)
-            val bottomTexto = topTexto + altoTexto
+            val topFila = tableTop + grupo * rowHeight
+            val bottomFila = topFila + rowHeight
 
-            val topImagen = bottomTexto
-            val bottomImagen = topImagen + altoImagen
+            val fotosGrupo = listOfNotNull(
+                fotosPagina.getOrNull(indexIzquierda),
+                fotosPagina.getOrNull(indexDerecha)
+            )
 
-            val foto = fotosPagina[i]
-
-            // CELDA TEXTO
-            canvas.drawRect(left, topTexto, right, bottomTexto, borderPaint)
-
-            val padding = 8f
-            val descripcion = if (foto.descripcion.isBlank()) {
-                "Sin descripción"
-            } else {
-                foto.descripcion
+            val textosGrupo = fotosGrupo.mapIndexed { pos, foto ->
+                val indiceReal = grupo * 2 + pos
+                val numeroFigura = pageIndex * fotosPorPagina + indiceReal + 1
+                val descripcion = if (foto.descripcion.isBlank()) {
+                    "Sin descripción"
+                } else {
+                    foto.descripcion
+                }
+                "FIG. $numeroFigura: $descripcion"
             }
 
-            val fecha = formatearFechaHora(foto.fechaHora)
-            val numeroFigura = pageIndex * fotosPorPagina + i + 1
+            val maxWidthTexto = colWidth - padding * 2
 
-            canvas.drawText(
-                "FIG. $numeroFigura: ${cortarTexto(descripcion, 30)}",
-                left + padding,
-                topTexto + 12f,
-                boldPaint
-            )
+            val maxLineas = textosGrupo.maxOf {
+                dividirTextoEnLineas(it, maxWidthTexto, textPaint).size
+            }
 
-            canvas.drawText(
-                "Fecha: $fecha",
-                left + padding,
-                topTexto + 25f,
-                textPaint
-            )
+            var altoTexto = (maxLineas * lineHeight) + padding * 2
 
-            // CELDA IMAGEN
-            canvas.drawRect(left, topImagen, right, bottomImagen, borderPaint)
+            val altoMinimoImagen = if (plantilla == "6") 95f else 130f
 
-            val imagePadding = 6f
-            val imageRect = RectF(
-                left + imagePadding,
-                topImagen + imagePadding,
-                right - imagePadding,
-                bottomImagen - imagePadding
-            )
+            if (altoTexto > rowHeight - altoMinimoImagen) {
+                altoTexto = rowHeight - altoMinimoImagen
+            }
 
-            dibujarImagenAjustada(
-                canvas = canvas,
-                bitmap = foto.bitmap,
-                destino = imageRect,
-                paint = imagePaint
-            )
+            val topImagen = topFila + altoTexto
+            val bottomImagen = bottomFila
+
+            for (columna in 0..1) {
+                val foto = fotosPagina.getOrNull(grupo * 2 + columna) ?: continue
+
+                val left = margin + columna * colWidth
+                val right = left + colWidth
+
+                canvas.drawRect(left, topFila, right, topFila + altoTexto, borderPaint)
+
+                val numeroFigura = pageIndex * fotosPorPagina + (grupo * 2 + columna) + 1
+                val descripcion = if (foto.descripcion.isBlank()) {
+                    "Sin descripción"
+                } else {
+                    foto.descripcion
+                }
+
+                val textoCompleto = "FIG. $numeroFigura: $descripcion"
+
+                dibujarTextoAjustado(
+                    canvas = canvas,
+                    text = textoCompleto,
+                    x = left + padding,
+                    y = topFila + padding + textPaint.textSize,
+                    maxWidth = maxWidthTexto,
+                    maxHeight = altoTexto - padding * 2,
+                    paint = textPaint
+                )
+
+                canvas.drawRect(left, topImagen, right, bottomImagen, borderPaint)
+
+                val imageRect = RectF(
+                    left + 6f,
+                    topImagen + 6f,
+                    right - 6f,
+                    bottomImagen - 6f
+                )
+
+                val bitmapConFecha = agregarFechaHoraAFoto(foto.bitmap, foto.fechaHora)
+
+                dibujarImagenAjustada(
+                    canvas = canvas,
+                    bitmap = bitmapConFecha,
+                    destino = imageRect,
+                    paint = imagePaint
+                )
+            }
         }
 
         dibujarFooter(context, canvas, pageWidth, pageHeight, linePaint, imagePaint)
@@ -243,17 +252,10 @@ object ReportePdfGenerator {
             isDither = true
         }
 
-        // HEADER
         val headerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
-        val headerRect = RectF(
-            pageWidth - 132f,
-            15f,
-            pageWidth - 20f,
-            58f
-        )
+        val headerRect = RectF(pageWidth - 132f, 15f, pageWidth - 20f, 58f)
         canvas.drawBitmap(headerBitmap, null, headerRect, imagePaint)
 
-        // TÍTULO OBSERVACIONES
         canvas.drawText("OBSERVACIONES", pageWidth / 2f, 85f, titlePaint)
 
         var y = 125f
@@ -273,8 +275,6 @@ object ReportePdfGenerator {
             y += saltoLinea
 
             if (y > pageHeight - 75f) {
-                // Si tienes muchísimas fotos, evita que se dibuje encima del footer.
-                // Para más de una hoja de observaciones, luego se puede paginar.
                 return@forEachIndexed
             }
         }
@@ -294,12 +294,7 @@ object ReportePdfGenerator {
         canvas.drawLine(20f, footerLineY, pageWidth - 20f, footerLineY, linePaint)
 
         val footerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
-        val footerRect = RectF(
-            25f,
-            pageHeight - 42f,
-            198f,
-            pageHeight - 7f
-        )
+        val footerRect = RectF(25f, pageHeight - 42f, 198f, pageHeight - 7f)
         canvas.drawBitmap(footerBitmap, null, footerRect, imagePaint)
     }
 
@@ -312,37 +307,108 @@ object ReportePdfGenerator {
         val ratioBitmap = bitmap.width.toFloat() / bitmap.height.toFloat()
         val ratioDestino = destino.width() / destino.height()
 
-        val finalRect: RectF = if (ratioBitmap > ratioDestino) {
+        val finalRect = if (ratioBitmap > ratioDestino) {
             val alto = destino.width() / ratioBitmap
             val top = destino.top + (destino.height() - alto) / 2f
-
-            RectF(
-                destino.left,
-                top,
-                destino.right,
-                top + alto
-            )
+            RectF(destino.left, top, destino.right, top + alto)
         } else {
             val ancho = destino.height() * ratioBitmap
             val left = destino.left + (destino.width() - ancho) / 2f
-
-            RectF(
-                left,
-                destino.top,
-                left + ancho,
-                destino.bottom
-            )
+            RectF(left, destino.top, left + ancho, destino.bottom)
         }
 
         canvas.drawBitmap(bitmap, null, finalRect, paint)
     }
 
-    private fun cortarTexto(texto: String, maxChars: Int): String {
-        return if (texto.length > maxChars) {
-            texto.substring(0, maxChars) + "..."
-        } else {
-            texto
+    private fun agregarFechaHoraAFoto(bitmap: Bitmap, fechaHora: Long): Bitmap {
+        val nuevoBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(nuevoBitmap)
+
+        val texto = formatearFechaHora(fechaHora)
+        val textSize = (nuevoBitmap.width * 0.035f).coerceAtLeast(24f)
+
+        val paintTexto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            setShadowLayer(5f, 2f, 2f, Color.BLACK)
         }
+
+        val paintFondo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(160, 0, 0, 0)
+            style = Paint.Style.FILL
+        }
+
+        val padding = textSize * 0.35f
+        val textWidth = paintTexto.measureText(texto)
+        val textHeight = textSize
+
+        val left = nuevoBitmap.width - textWidth - padding * 2 - 20f
+        val top = nuevoBitmap.height - textHeight - padding * 2 - 20f
+        val right = nuevoBitmap.width - 20f
+        val bottom = nuevoBitmap.height - 20f
+
+        canvas.drawRoundRect(RectF(left, top, right, bottom), 10f, 10f, paintFondo)
+
+        canvas.drawText(
+            texto,
+            left + padding,
+            bottom - padding,
+            paintTexto
+        )
+
+        return nuevoBitmap
+    }
+
+    private fun dibujarTextoAjustado(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        maxWidth: Float,
+        maxHeight: Float,
+        paint: Paint
+    ) {
+        val lineas = dividirTextoEnLineas(text, maxWidth, paint)
+        val lineHeight = paint.textSize + 3f
+
+        var yActual = y
+        val yMaximo = y + maxHeight
+
+        for (linea in lineas) {
+            if (yActual > yMaximo) break
+            canvas.drawText(linea, x, yActual, paint)
+            yActual += lineHeight
+        }
+    }
+
+    private fun dividirTextoEnLineas(
+        text: String,
+        maxWidth: Float,
+        paint: Paint
+    ): List<String> {
+        val palabras = text.split(" ")
+        val lineas = mutableListOf<String>()
+        var lineaActual = ""
+
+        for (palabra in palabras) {
+            val prueba = if (lineaActual.isEmpty()) palabra else "$lineaActual $palabra"
+
+            if (paint.measureText(prueba) <= maxWidth) {
+                lineaActual = prueba
+            } else {
+                if (lineaActual.isNotEmpty()) {
+                    lineas.add(lineaActual)
+                }
+                lineaActual = palabra
+            }
+        }
+
+        if (lineaActual.isNotEmpty()) {
+            lineas.add(lineaActual)
+        }
+
+        return lineas
     }
 
     private fun formatearFechaHora(timestamp: Long): String {
