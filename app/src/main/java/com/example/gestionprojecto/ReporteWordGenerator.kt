@@ -2,9 +2,8 @@ package com.example.gestionprojecto
 
 import android.content.Context
 import android.graphics.*
-import org.apache.poi.xwpf.usermodel.*
 import org.apache.poi.util.Units
-import org.apache.poi.wp.usermodel.HeaderFooterType
+import org.apache.poi.xwpf.usermodel.*
 import java.io.*
 import java.math.BigInteger
 import java.text.SimpleDateFormat
@@ -18,36 +17,16 @@ object ReporteWordGenerator {
         wordFile: File,
         context: Context
     ) {
-        val document = XWPFDocument()
         val formatoFecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
 
-        // =========================
-        // HEADER
-        // =========================
-        try {
-            val header = document.createHeader(HeaderFooterType.DEFAULT)
-            val paragraph = header.createParagraph()
-            paragraph.alignment = ParagraphAlignment.RIGHT
-
-            val run = paragraph.createRun()
-            val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
-            val stream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-
-            val inputStream = ByteArrayInputStream(stream.toByteArray())
-
-            run.addPicture(
-                inputStream,
-                XWPFDocument.PICTURE_TYPE_PNG,
-                "encabezado_pag.png",
-                Units.toEMU(112.0),
-                Units.toEMU(43.0)
-            )
-
+        val document = try {
+            val inputStream = context.assets.open("form_v2.docx")
+            val doc = XWPFDocument(inputStream)
             inputStream.close()
-            stream.close()
+            doc
         } catch (e: Exception) {
             e.printStackTrace()
+            XWPFDocument()
         }
 
         // =========================
@@ -56,47 +35,13 @@ object ReporteWordGenerator {
         val titulo = document.createParagraph()
         titulo.alignment = ParagraphAlignment.CENTER
         titulo.spacingBefore = 0
-        titulo.spacingAfter = 100
+        titulo.spacingAfter = 150
 
         val runTitulo = titulo.createRun()
         runTitulo.isBold = true
         runTitulo.fontSize = 16
         runTitulo.color = "273579"
         runTitulo.setText("REPORTE FOTOGRÁFICO")
-
-        // =========================
-        // FOOTER
-        // =========================
-        try {
-            val footer = document.createFooter(HeaderFooterType.DEFAULT)
-
-            val linea = footer.createParagraph()
-            linea.borderTop = Borders.SINGLE
-            linea.spacingAfter = 100
-
-            val paragraph = footer.createParagraph()
-            paragraph.alignment = ParagraphAlignment.LEFT
-
-            val run = paragraph.createRun()
-            val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
-            val stream = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-
-            val inputStream = ByteArrayInputStream(stream.toByteArray())
-
-            run.addPicture(
-                inputStream,
-                XWPFDocument.PICTURE_TYPE_PNG,
-                "pie_pag.png",
-                Units.toEMU(173.0),
-                Units.toEMU(35.0)
-            )
-
-            inputStream.close()
-            stream.close()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
 
         // =========================
         // CONFIGURACIÓN
@@ -127,7 +72,7 @@ object ReporteWordGenerator {
             val foto = fotos[index]
 
             // =========================
-            // CELDA DESCRIPCIÓN DINÁMICA
+            // CELDA DESCRIPCIÓN
             // =========================
             val cellDesc = table.getRow(filaBase).getCell(columna)
             limpiarCelda(cellDesc)
@@ -150,7 +95,7 @@ object ReporteWordGenerator {
             runText.setText("FIG. ${index + 1}: $descripcion")
 
             // =========================
-            // CELDA IMAGEN CON FECHA DENTRO
+            // CELDA IMAGEN
             // =========================
             val cellImg = table.getRow(filaBase + 1).getCell(columna)
             limpiarCelda(cellImg)
@@ -208,7 +153,7 @@ object ReporteWordGenerator {
         }
 
         // =========================
-        // HOJA FINAL: OBSERVACIONES
+        // HOJA FINAL OBSERVACIONES
         // =========================
         if (fotos.isNotEmpty()) {
             document.createParagraph().createRun().addBreak(BreakType.PAGE)
@@ -248,7 +193,11 @@ object ReporteWordGenerator {
         plantilla: String
     ): XWPFTable {
         val table = document.createTable(filas, columnas)
-        table.width = anchoUtil
+
+        val tblPr = table.ctTbl.tblPr ?: table.ctTbl.addNewTblPr()
+        val tblW = tblPr.tblW ?: tblPr.addNewTblW()
+        tblW.w = BigInteger.valueOf(anchoUtil.toLong())
+        tblW.type = org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth.DXA
 
         configurarTabla(table, anchoUtil, columnas)
         aplicarAlturas(table, plantilla)
@@ -268,6 +217,7 @@ object ReporteWordGenerator {
                 val tcPr = cell.ctTc.tcPr ?: cell.ctTc.addNewTcPr()
                 val tcW = tcPr.tcW ?: tcPr.addNewTcW()
                 tcW.w = BigInteger.valueOf((anchoUtil / columnas).toLong())
+                tcW.type = org.openxmlformats.schemas.wordprocessingml.x2006.main.STTblWidth.DXA
             }
         }
     }
@@ -280,10 +230,8 @@ object ReporteWordGenerator {
             val row = table.getRow(i)
 
             if (i % 2 == 0) {
-                // Descripción dinámica
                 row.height = 0
             } else {
-                // Imagen
                 row.height = if (plantilla == "6") 3300 else 4700
             }
         }

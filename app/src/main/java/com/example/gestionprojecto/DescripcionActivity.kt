@@ -33,6 +33,8 @@ class DescripcionActivity : AppCompatActivity() {
 
         recyclerView.layoutManager = LinearLayoutManager(this)
 
+        photosList.reverse()
+
         val adapter = DescripcionAdapter(
             photosList,
             object : DescripcionAdapter.OnStartDragListener {

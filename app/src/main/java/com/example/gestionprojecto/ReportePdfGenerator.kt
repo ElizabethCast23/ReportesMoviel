@@ -99,7 +99,7 @@ object ReportePdfGenerator {
         }
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
+            color = Color.rgb(68, 114, 196) // Azul, Énfasis 1 de Word
             strokeWidth = 1f
         }
 
@@ -243,7 +243,7 @@ object ReportePdfGenerator {
         }
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
+            color = Color.rgb(68, 114, 196) // Azul, Énfasis 1
             strokeWidth = 1f
         }
 
