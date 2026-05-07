@@ -22,6 +22,8 @@ import java.util.Locale
 class ResumenActivity : AppCompatActivity() {
 
     private lateinit var txtCantidadFotos: TextView
+    private lateinit var txtCantidadPanel: TextView
+    private lateinit var txtCantidadObservaciones: TextView
     private lateinit var txtPlantilla: TextView
     private lateinit var txtFormato: TextView
     private lateinit var txtTotalPaginas: TextView
@@ -32,6 +34,9 @@ class ResumenActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_resumen)
 
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.title = "Resumen"
+
         val prefs = getSharedPreferences("config", MODE_PRIVATE)
         val noMostrarAviso = prefs.getBoolean("no_mostrar_aviso_nombre", false)
 
@@ -40,20 +45,27 @@ class ResumenActivity : AppCompatActivity() {
         }
 
         txtCantidadFotos = findViewById(R.id.txtCantidadFotos)
+        txtCantidadPanel = findViewById(R.id.txtCantidadPanel)
+        txtCantidadObservaciones = findViewById(R.id.txtCantidadObservaciones)
         txtPlantilla = findViewById(R.id.txtPlantilla)
         txtFormato = findViewById(R.id.txtFormato)
         txtTotalPaginas = findViewById(R.id.txtTotalPaginas)
         btnGenerarReporte = findViewById(R.id.btnGenerarReporte)
         edtNombreArchivo = findViewById(R.id.edtNombreArchivo)
 
-        val cantidadFotos = intent.getIntExtra("cantidadFotos", 0)
         val plantilla = intent.getStringExtra("plantilla") ?: "4"
         val formato = intent.getStringExtra("formato") ?: "PDF"
         val totalPaginas = intent.getIntExtra("totalPaginas", 0)
 
-        txtCantidadFotos.text = "Cantidad de fotos: $cantidadFotos"
-        txtPlantilla.text = "Plantilla: $plantilla fotos por hoja"
-        txtFormato.text = "Formato: $formato"
+        val fotosResumen = DescripcionActivity.photosList
+        val cantidadPanel = fotosResumen.count { it.seccion == "Panel" }
+        val cantidadObservaciones = fotosResumen.count { it.seccion == "Observaciones" }
+
+        txtCantidadFotos.text = "Total de fotos: ${fotosResumen.size}"
+        txtCantidadPanel.text = "Sección Fotográfica: $cantidadPanel"
+        txtCantidadObservaciones.text = "Sección Observaciones: $cantidadObservaciones"
+        txtPlantilla.text = "Plantilla seleccionada: $plantilla fotos por hoja"
+        txtFormato.text = "Formato de salida: $formato"
         txtTotalPaginas.text = "Total de páginas: $totalPaginas"
 
         btnGenerarReporte.setOnClickListener {

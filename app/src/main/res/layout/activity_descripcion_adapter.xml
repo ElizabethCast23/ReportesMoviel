@@ -2,11 +2,9 @@
 <androidx.cardview.widget.CardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="10dp"
-
     app:cardCornerRadius="10dp"
     app:cardElevation="5dp">
 
@@ -15,7 +13,6 @@
         android:layout_height="wrap_content"
         android:padding="10dp">
 
-        <!-- 🔥 PUNTITOS (DRAG HANDLE) -->
         <ImageView
             android:id="@+id/dragHandle"
             android:layout_width="24dp"
@@ -23,39 +20,74 @@
             android:src="@android:drawable/ic_menu_sort_by_size"
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:layout_marginEnd="8dp"
-            android:tint="#999999"/>
+            app:tint="#999999"/>
 
-        <!-- Imagen izquierda -->
         <ImageView
             android:id="@+id/imgFoto"
-            android:layout_width="110dp"
-            android:layout_height="110dp"
+            android:layout_width="105dp"
+            android:layout_height="105dp"
             android:scaleType="centerCrop"
             android:layout_toEndOf="@id/dragHandle"
-            android:layout_marginStart="5dp"/>
+            android:layout_marginStart="6dp"/>
 
-        <!-- Botón eliminar arriba derecha -->
         <ImageView
             android:id="@+id/btnEliminar"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:src="@drawable/ic_delete"
-            android:tint="#E8461D"
+            app:tint="#E8461D"
             android:layout_alignParentEnd="true"
             android:layout_alignParentTop="true"/>
 
-        <!-- Descripción -->
-        <EditText
-            android:id="@+id/inputDescripcion"
+        <LinearLayout
+            android:id="@+id/contenedorInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Descripción de la imagen"
             android:layout_toEndOf="@id/imgFoto"
             android:layout_toStartOf="@id/btnEliminar"
             android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
-            android:layout_centerVertical="true"/>
+            android:layout_marginEnd="8dp"
+            android:layout_centerVertical="true"
+            android:orientation="vertical">
+
+            <EditText
+                android:id="@+id/inputDescripcion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Descripción"
+                android:textSize="14sp"
+                android:minHeight="40dp"/>
+
+            <LinearLayout
+                android:id="@+id/contenedorBotonesSeccion"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnPanel"
+                    android:layout_width="90dp"
+                    android:layout_height="30dp"
+                    android:gravity="center"
+                    android:text="Panel"
+                    android:textSize="12sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/btnObservaciones"
+                    android:layout_width="115dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="8dp"
+                    android:gravity="center"
+                    android:text="Observaciones"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+            </LinearLayout>
+
+        </LinearLayout>
 
     </RelativeLayout>
 
