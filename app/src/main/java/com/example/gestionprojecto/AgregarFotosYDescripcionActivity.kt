@@ -6,10 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -22,6 +24,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
+import androidx.appcompat.app.AlertDialog
 
 class AgregarFotosYDescripcionActivity : AppCompatActivity() {
 
@@ -39,7 +42,6 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
 
     private lateinit var photoUri: Uri
 
-    // Lo dejamos nullable para evitar error si el drag está comentado/desactivado
     private var itemTouchHelper: ItemTouchHelper? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,35 +51,31 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = "Agregar Fotos y Descripciones"
 
-        // UI Elements
         btnTomarFoto = findViewById(R.id.btnTomarFoto)
         btnSeleccionarGaleria = findViewById(R.id.btnSeleccionarGaleria)
         btnContinuar = findViewById(R.id.btnContinuar)
         gridView = findViewById(R.id.gridViewFotos)
         indicatorText = findViewById(R.id.indicatorText)
 
-        // Configuración del RecyclerView
+        ocultarBotonContinuarCuandoSaleTeclado()
+
         gridView.layoutManager = GridLayoutManager(this, 1)
 
         val adapter = DescripcionAdapter(
             photos,
             object : DescripcionAdapter.OnStartDragListener {
                 override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
-                    // Si el drag está activado, inicia el movimiento.
-                    // Si está desactivado, no hace nada y evita que la app se cierre.
                     itemTouchHelper?.startDrag(viewHolder)
                 }
             },
-            isEditable = true
+            isEditable = true,
+            onSectionChanged = {
+                gridView.adapter?.notifyDataSetChanged()
+            }
         )
 
         gridView.adapter = adapter
 
-        // ==========================================================
-        // CONFIGURACIÓN DE ITEMTOUCHHELPER PARA MOVER LAS FOTOS
-        // Actualmente está comentado para desactivar el drag and drop.
-        // Si quieres volver a activar el ordenamiento, descomenta esto.
-        // ==========================================================
         /*
         itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
@@ -102,14 +100,12 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                // No utilizamos swipe
             }
         })
 
         itemTouchHelper?.attachToRecyclerView(gridView)
         */
 
-        // Tomar foto
         btnTomarFoto.setOnClickListener {
             if (arePermissionsGranted()) {
                 dispatchTakePictureIntent()
@@ -118,18 +114,36 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             }
         }
 
-        // Seleccionar foto desde la galería
         btnSeleccionarGaleria.setOnClickListener {
             dispatchSelectPictureIntent()
         }
 
-        // Continuar a la siguiente actividad
         btnContinuar.setOnClickListener {
             if (photos.isNotEmpty()) {
                 DescripcionActivity.photosList = photos
                 startActivity(Intent(this, DescripcionActivity::class.java))
             } else {
                 Toast.makeText(this, "Agrega fotos primero", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun ocultarBotonContinuarCuandoSaleTeclado() {
+        val rootView = findViewById<View>(android.R.id.content)
+
+        rootView.viewTreeObserver.addOnGlobalLayoutListener {
+            val rect = Rect()
+            rootView.getWindowVisibleDisplayFrame(rect)
+
+            val screenHeight = rootView.rootView.height
+            val keyboardHeight = screenHeight - rect.bottom
+
+            val tecladoVisible = keyboardHeight > screenHeight * 0.15
+
+            btnContinuar.visibility = if (tecladoVisible) {
+                View.GONE
+            } else {
+                View.VISIBLE
             }
         }
     }
@@ -218,17 +232,14 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
 
                 REQUEST_IMAGE_CAPTURE -> {
                     try {
-                        // Imagen tomada con cámara
                         val bitmapOriginal = MediaStore.Images.Media.getBitmap(
                             contentResolver,
                             photoUri
                         )
 
-                        // Corrige orientación vertical/horizontal usando EXIF
                         val bitmapCorregido = corregirOrientacion(bitmapOriginal, photoUri)
 
-                        // Se agrega al inicio de la lista
-                        photos.add(0, Foto(bitmapCorregido))
+                        mostrarDialogoSeccion(bitmapCorregido)
 
                     } catch (e: Exception) {
                         e.printStackTrace()
@@ -245,17 +256,14 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
                         val uri = data?.data
 
                         if (uri != null) {
-                            // Imagen seleccionada de galería
                             val bitmapOriginal = MediaStore.Images.Media.getBitmap(
                                 contentResolver,
                                 uri
                             )
 
-                            // Corrige orientación vertical/horizontal usando EXIF
                             val bitmapCorregido = corregirOrientacion(bitmapOriginal, uri)
 
-                            // Se agrega al inicio de la lista
-                            photos.add(0, Foto(bitmapCorregido))
+                            mostrarDialogoSeccion(bitmapCorregido)
                         }
 
                     } catch (e: Exception) {
@@ -272,6 +280,36 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             gridView.adapter?.notifyDataSetChanged()
             updatePhotoCount()
         }
+    }
+
+    private fun mostrarDialogoSeccion(bitmap: Bitmap) {
+        var seccionSeleccionada = "Panel"
+        val opciones = arrayOf("Panel", "Observaciones")
+
+        AlertDialog.Builder(this)
+            .setTitle("Seleccionar sección")
+            .setSingleChoiceItems(opciones, 0) { _, which ->
+                seccionSeleccionada = opciones[which]
+            }
+            .setPositiveButton("Aceptar") { dialog, _ ->
+
+                val nuevaFoto = Foto(
+                    bitmap = bitmap,
+                    descripcion = "",
+                    fechaHora = System.currentTimeMillis(),
+                    seccion = seccionSeleccionada
+                )
+
+                photos.add(0, nuevaFoto)
+
+                gridView.adapter?.notifyItemInserted(0)
+                gridView.scrollToPosition(0)
+                updatePhotoCount()
+
+                dialog.dismiss()
+            }
+            .setCancelable(false)
+            .show()
     }
 
     private fun corregirOrientacion(bitmap: Bitmap, imageUri: Uri): Bitmap {
@@ -294,17 +332,9 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             val matrix = Matrix()
 
             when (orientation) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> {
-                    matrix.postRotate(90f)
-                }
-
-                ExifInterface.ORIENTATION_ROTATE_180 -> {
-                    matrix.postRotate(180f)
-                }
-
-                ExifInterface.ORIENTATION_ROTATE_270 -> {
-                    matrix.postRotate(270f)
-                }
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             }
 
             if (matrix.isIdentity) {

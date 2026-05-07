@@ -1,30 +1,34 @@
 package com.example.gestionprojecto
 
+import android.app.AlertDialog
+import android.graphics.Color
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.recyclerview.widget.RecyclerView
-import android.app.AlertDialog
-import android.text.TextWatcher
-import android.text.Editable
 
 class DescripcionAdapter(
     private val photos: MutableList<Foto>,
-    private val dragListener: OnStartDragListener, // NUEVO
-    private val isEditable: Boolean // NUEVO: Parámetro para controlar la edición
+    private val dragListener: OnStartDragListener,
+    private val isEditable: Boolean,
+    private val onSectionChanged: () -> Unit
 ) : RecyclerView.Adapter<DescripcionAdapter.ViewHolder>() {
 
-    // INTERFAZ PARA DRAG
     interface OnStartDragListener {
         fun onStartDrag(viewHolder: RecyclerView.ViewHolder)
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val image: ImageView = view.findViewById(R.id.imgFoto)
-        val input: EditText = view.findViewById(R.id.inputDescripcion) // Usamos EditText para descripciones
+        val input: EditText = view.findViewById(R.id.inputDescripcion)
         val delete: ImageView = view.findViewById(R.id.btnEliminar)
-        val dragHandle: ImageView = view.findViewById(R.id.dragHandle) // puntitos
+        val dragHandle: ImageView = view.findViewById(R.id.dragHandle)
+
+        val btnPanel: TextView = view.findViewById(R.id.btnPanel)
+        val btnObservaciones: TextView = view.findViewById(R.id.btnObservaciones)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -38,40 +42,55 @@ class DescripcionAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val foto = photos[position]
 
-        // ✅ Imagen
         holder.image.setImageBitmap(foto.bitmap)
-
-        // ✅ Descripción
         holder.input.setText(foto.descripcion)
 
-        // Si no es editable, deshabilitamos la edición
+        holder.input.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                val pos = holder.adapterPosition
+                if (pos != RecyclerView.NO_POSITION) {
+                    photos[pos].descripcion = s.toString()
+                }
+            }
+
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+
         if (!isEditable) {
             holder.input.isFocusable = false
             holder.input.isClickable = false
             holder.input.isCursorVisible = false
-            holder.input.setBackgroundColor(holder.itemView.context.getColor(android.R.color.transparent))  // Sin borde
+            holder.input.setBackgroundColor(Color.TRANSPARENT)
         } else {
-            // Si es editable, permitimos edición y mostramos el TextWatcher
-            holder.input.addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) {
-                    val pos = holder.adapterPosition
-                    if (pos != RecyclerView.NO_POSITION) {
-                        photos[pos].descripcion = s.toString()
-                    }
-                }
-
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            })
+            holder.input.isFocusableInTouchMode = true
+            holder.input.isClickable = true
+            holder.input.isCursorVisible = true
         }
 
-        // 🔥 DRAG SOLO DESDE LOS PUNTITOS
+        pintarBotonesSeccion(holder, foto.seccion)
+
+        holder.btnPanel.setOnClickListener {
+            val pos = holder.adapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                photos[pos].seccion = "Panel"
+                onSectionChanged()
+            }
+        }
+
+        holder.btnObservaciones.setOnClickListener {
+            val pos = holder.adapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                photos[pos].seccion = "Observaciones"
+                onSectionChanged()
+            }
+        }
+
         holder.dragHandle.setOnTouchListener { _, _ ->
             dragListener.onStartDrag(holder)
             false
         }
 
-        // ✅ ELIMINAR CON CONFIRMACIÓN
         holder.delete.setOnClickListener {
             AlertDialog.Builder(holder.itemView.context)
                 .setTitle("Eliminar imagen")
@@ -82,10 +101,60 @@ class DescripcionAdapter(
                         photos.removeAt(pos)
                         notifyItemRemoved(pos)
                         notifyItemRangeChanged(pos, photos.size)
+                        onSectionChanged()
                     }
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
         }
+    }
+
+    private fun pintarBotonesSeccion(holder: ViewHolder, seccion: String) {
+        if (seccion == "Panel") {
+            holder.btnPanel.text = "Panel"
+            holder.btnObservaciones.text = "O"
+
+            holder.btnPanel.layoutParams.width = dp(holder.itemView, 90)
+            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 115)
+
+            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 30)
+            holder.btnObservaciones.layoutParams.height = dp(holder.itemView, 30)
+
+            holder.btnPanel.background = fondoRedondeado("#273579", 30f)
+            holder.btnPanel.setTextColor(Color.WHITE)
+
+            holder.btnObservaciones.background = fondoRedondeado("#E0E0E0", 100f)
+            holder.btnObservaciones.setTextColor(Color.DKGRAY)
+
+        } else {
+            holder.btnObservaciones.text = "Obser."
+            holder.btnPanel.text = "P"
+
+            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 130)
+            holder.btnObservaciones.layoutParams.height = dp(holder.itemView, 30)
+
+            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 115)
+            holder.btnPanel.layoutParams.width = dp(holder.itemView, 30)
+
+            holder.btnObservaciones.background = fondoRedondeado("#E8461D", 30f)
+            holder.btnObservaciones.setTextColor(Color.WHITE)
+
+            holder.btnPanel.background = fondoRedondeado("#E0E0E0", 100f)
+            holder.btnPanel.setTextColor(Color.DKGRAY)
+        }
+
+        holder.btnPanel.requestLayout()
+        holder.btnObservaciones.requestLayout()
+    }
+
+    private fun fondoRedondeado(color: String, radio: Float): android.graphics.drawable.GradientDrawable {
+        return android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.parseColor(color))
+            cornerRadius = radio
+        }
+    }
+
+    private fun dp(view: View, value: Int): Int {
+        return (value * view.resources.displayMetrics.density).toInt()
     }
 }

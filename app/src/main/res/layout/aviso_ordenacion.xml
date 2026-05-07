@@ -25,7 +25,7 @@
         android:id="@+id/avisoDescripcion"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Puedes arrastrar las imágenes para cambiar su orden. Toca y mantén presionado para moverlas. Aqui un ejemplo de cómo se vería"
+        android:text="Puedes arrastrar las imágenes para cambiar su orden. Selecciona y mantén presionado para moverlas. Aqui un ejemplo de cómo se vería"
         android:textSize="14sp"
         android:textColor="#5F6368"
         android:layout_marginBottom="16dp" />

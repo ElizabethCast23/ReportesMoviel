@@ -5,5 +5,6 @@ import android.graphics.Bitmap
 data class Foto(
     val bitmap: Bitmap,
     var descripcion: String = "",
-    val fechaHora: Long = System.currentTimeMillis()
+    var fechaHora: Long = System.currentTimeMillis(),
+    var seccion: String = "Panel"
 )

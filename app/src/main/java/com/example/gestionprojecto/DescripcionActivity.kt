@@ -6,8 +6,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,33 +22,123 @@ class DescripcionActivity : AppCompatActivity() {
         var photosList: MutableList<Foto> = mutableListOf()
     }
 
-    private lateinit var itemTouchHelper: ItemTouchHelper
+    private lateinit var recyclerPanel: RecyclerView
+    private lateinit var recyclerObservaciones: RecyclerView
+    private lateinit var btnContinuar: Button
+    private lateinit var txtTituloPanel: TextView
+    private lateinit var txtTituloObservaciones: TextView
+
+    private lateinit var headerPanel: LinearLayout
+    private lateinit var headerObservaciones: LinearLayout
+    private lateinit var txtFlechaPanel: TextView
+    private lateinit var txtFlechaObservaciones: TextView
+
+    private var panelExpandido = true
+    private var observacionesExpandido = true
+
+    private val fotosPanel = mutableListOf<Foto>()
+    private val fotosObservaciones = mutableListOf<Foto>()
+
+    private lateinit var adapterPanel: DescripcionAdapter
+    private lateinit var adapterObservaciones: DescripcionAdapter
+
+    private lateinit var itemTouchHelperPanel: ItemTouchHelper
+    private lateinit var itemTouchHelperObservaciones: ItemTouchHelper
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_descripcion)
 
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Descripción"
+        supportActionBar?.title = "Organización"
 
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerDescripcion)
-        val btnPlantilla = findViewById<Button>(R.id.btnContinuar)
+        recyclerPanel = findViewById(R.id.recyclerPanel)
+        recyclerObservaciones = findViewById(R.id.recyclerObservaciones)
+        btnContinuar = findViewById(R.id.btnContinuar)
+        txtTituloPanel = findViewById(R.id.txtTituloPanel)
+        txtTituloObservaciones = findViewById(R.id.txtTituloObservaciones)
 
-        recyclerView.layoutManager = LinearLayoutManager(this)
+        headerPanel = findViewById(R.id.headerPanel)
+        headerObservaciones = findViewById(R.id.headerObservaciones)
+        txtFlechaPanel = findViewById(R.id.txtFlechaPanel)
+        txtFlechaObservaciones = findViewById(R.id.txtFlechaObservaciones)
 
-        val adapter = DescripcionAdapter(
-            photosList,
+        configurarSeccionesPlegables()
+
+        photosList.reverse()
+
+        separarFotosPorSeccion()
+        configurarRecyclerPanel()
+        configurarRecyclerObservaciones()
+        actualizarTitulos()
+
+        btnContinuar.setOnClickListener {
+            photosList.clear()
+            photosList.addAll(fotosPanel)
+            photosList.addAll(fotosObservaciones)
+
+            val intent = Intent(this, PlantillaActivity::class.java)
+            intent.putExtra("cantidadFotos", photosList.size)
+            startActivity(intent)
+        }
+
+        mostrarAvisoSiEsNecesario()
+    }
+
+    private fun configurarSeccionesPlegables() {
+        headerPanel.setOnClickListener {
+            panelExpandido = !panelExpandido
+
+            recyclerPanel.visibility = if (panelExpandido) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+            txtFlechaPanel.text = if (panelExpandido) "▼" else ">"
+        }
+
+        headerObservaciones.setOnClickListener {
+            observacionesExpandido = !observacionesExpandido
+
+            recyclerObservaciones.visibility = if (observacionesExpandido) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+            txtFlechaObservaciones.text = if (observacionesExpandido) "▼" else ">"
+        }
+    }
+
+    private fun separarFotosPorSeccion() {
+        fotosPanel.clear()
+        fotosObservaciones.clear()
+
+        fotosPanel.addAll(photosList.filter { it.seccion == "Panel" })
+        fotosObservaciones.addAll(photosList.filter { it.seccion == "Observaciones" })
+    }
+
+    private fun configurarRecyclerPanel() {
+        recyclerPanel.layoutManager = LinearLayoutManager(this)
+        recyclerPanel.isNestedScrollingEnabled = false
+
+        adapterPanel = DescripcionAdapter(
+            fotosPanel,
             object : DescripcionAdapter.OnStartDragListener {
                 override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
-                    itemTouchHelper.startDrag(viewHolder)
+                    itemTouchHelperPanel.startDrag(viewHolder)
                 }
             },
-            isEditable = false
+            isEditable = false,
+            onSectionChanged = {
+                refrescarSecciones()
+            }
         )
 
-        recyclerView.adapter = adapter
+        recyclerPanel.adapter = adapterPanel
 
-        val callback = object : ItemTouchHelper.SimpleCallback(
+        val callbackPanel = object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN,
             0
         ) {
@@ -54,34 +147,110 @@ class DescripcionActivity : AppCompatActivity() {
                 viewHolder: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder
             ): Boolean {
-
                 val from = viewHolder.adapterPosition
                 val to = target.adapterPosition
 
-                val temp = photosList[from]
-                photosList[from] = photosList[to]
-                photosList[to] = temp
+                if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION) {
+                    val item = fotosPanel.removeAt(from)
+                    fotosPanel.add(to, item)
+                    adapterPanel.notifyItemMoved(from, to)
+                    return true
+                }
 
-                recyclerView.adapter?.notifyItemMoved(from, to)
-
-                return true
+                return false
             }
 
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                // No usamos swipe
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+        }
+
+        itemTouchHelperPanel = ItemTouchHelper(callbackPanel)
+        itemTouchHelperPanel.attachToRecyclerView(recyclerPanel)
+    }
+
+    private fun configurarRecyclerObservaciones() {
+        recyclerObservaciones.layoutManager = LinearLayoutManager(this)
+        recyclerObservaciones.isNestedScrollingEnabled = false
+
+        adapterObservaciones = DescripcionAdapter(
+            fotosObservaciones,
+            object : DescripcionAdapter.OnStartDragListener {
+                override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
+                    itemTouchHelperObservaciones.startDrag(viewHolder)
+                }
+            },
+            isEditable = false,
+            onSectionChanged = {
+                refrescarSecciones()
+            }
+        )
+
+        recyclerObservaciones.adapter = adapterObservaciones
+
+        val callbackObservaciones = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+            0
+        ) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val from = viewHolder.adapterPosition
+                val to = target.adapterPosition
+
+                if (from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION) {
+                    val item = fotosObservaciones.removeAt(from)
+                    fotosObservaciones.add(to, item)
+                    adapterObservaciones.notifyItemMoved(from, to)
+                    return true
+                }
+
+                return false
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+        }
+
+        itemTouchHelperObservaciones = ItemTouchHelper(callbackObservaciones)
+        itemTouchHelperObservaciones.attachToRecyclerView(recyclerObservaciones)
+    }
+
+    private fun refrescarSecciones() {
+        val panelActual = fotosPanel.toMutableList()
+        val observacionesActual = fotosObservaciones.toMutableList()
+
+        fotosPanel.clear()
+        fotosObservaciones.clear()
+
+        panelActual.forEach { foto ->
+            if (foto.seccion == "Panel") {
+                fotosPanel.add(foto)
+            } else {
+                fotosObservaciones.add(foto)
             }
         }
 
-        itemTouchHelper = ItemTouchHelper(callback)
-        itemTouchHelper.attachToRecyclerView(recyclerView)
-
-        btnPlantilla.setOnClickListener {
-            val intent = Intent(this, PlantillaActivity::class.java)
-            intent.putExtra("cantidadFotos", photosList.size)
-            startActivity(intent)
+        observacionesActual.forEach { foto ->
+            if (foto.seccion == "Observaciones") {
+                fotosObservaciones.add(foto)
+            } else {
+                fotosPanel.add(foto)
+            }
         }
 
-        mostrarAvisoSiEsNecesario()
+        photosList.clear()
+        photosList.addAll(fotosPanel)
+        photosList.addAll(fotosObservaciones)
+
+        adapterPanel.notifyDataSetChanged()
+        adapterObservaciones.notifyDataSetChanged()
+
+        actualizarTitulos()
+    }
+
+    private fun actualizarTitulos() {
+        txtTituloPanel.text = "Sección Fotográfica (${fotosPanel.size})"
+        txtTituloObservaciones.text = "Sección Observaciones (${fotosObservaciones.size})"
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {

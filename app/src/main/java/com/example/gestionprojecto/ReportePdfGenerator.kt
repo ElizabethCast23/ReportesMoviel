@@ -21,41 +21,59 @@ object ReportePdfGenerator {
 
         val pageWidth = 595
         val pageHeight = 842
-
         val fotosPorPagina = if (plantilla == "6") 6 else 4
-        val paginas = fotos.chunked(fotosPorPagina)
 
-        paginas.forEachIndexed { pageIndex, fotosPagina ->
-            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
+        val fotosPanel = fotos.filter { it.seccion == "Panel" }
+        val fotosObservaciones = fotos.filter { it.seccion == "Observaciones" }
+
+        var numeroPagina = 1
+        var numeroFiguraGlobal = 1
+
+        val paginasPanel = fotosPanel.chunked(fotosPorPagina)
+
+        paginasPanel.forEach { fotosPagina ->
+            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, numeroPagina).create()
             val page = pdfDocument.startPage(pageInfo)
 
-            dibujarPagina(
+            dibujarPaginaFotos(
                 context = context,
                 canvas = page.canvas,
                 fotosPagina = fotosPagina,
                 plantilla = plantilla,
                 pageWidth = pageWidth,
                 pageHeight = pageHeight,
-                pageIndex = pageIndex
+                titulo = "REPORTE FOTOGRÁFICO",
+                numeroFiguraInicial = numeroFiguraGlobal
             )
 
             pdfDocument.finishPage(page)
+
+            numeroFiguraGlobal += fotosPagina.size
+            numeroPagina++
         }
 
-        val observacionesPageInfo =
-            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, paginas.size + 1).create()
+        val paginasObservaciones = fotosObservaciones.chunked(fotosPorPagina)
 
-        val observacionesPage = pdfDocument.startPage(observacionesPageInfo)
+        paginasObservaciones.forEach { fotosPagina ->
+            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, numeroPagina).create()
+            val page = pdfDocument.startPage(pageInfo)
 
-        dibujarPaginaObservaciones(
-            context = context,
-            canvas = observacionesPage.canvas,
-            fotos = fotos,
-            pageWidth = pageWidth,
-            pageHeight = pageHeight
-        )
+            dibujarPaginaFotos(
+                context = context,
+                canvas = page.canvas,
+                fotosPagina = fotosPagina,
+                plantilla = plantilla,
+                pageWidth = pageWidth,
+                pageHeight = pageHeight,
+                titulo = "OBSERVACIONES",
+                numeroFiguraInicial = numeroFiguraGlobal
+            )
 
-        pdfDocument.finishPage(observacionesPage)
+            pdfDocument.finishPage(page)
+
+            numeroFiguraGlobal += fotosPagina.size
+            numeroPagina++
+        }
 
         if (outputFile.parentFile?.exists() == false) {
             outputFile.parentFile?.mkdirs()
@@ -68,14 +86,15 @@ object ReportePdfGenerator {
         pdfDocument.close()
     }
 
-    private fun dibujarPagina(
+    private fun dibujarPaginaFotos(
         context: Context,
         canvas: Canvas,
         fotosPagina: List<Foto>,
         plantilla: String,
         pageWidth: Int,
         pageHeight: Int,
-        pageIndex: Int
+        titulo: String,
+        numeroFiguraInicial: Int
     ) {
         canvas.drawColor(Color.WHITE)
 
@@ -99,7 +118,7 @@ object ReportePdfGenerator {
         }
 
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
+            color = Color.rgb(68, 114, 196)
             strokeWidth = 1f
         }
 
@@ -112,7 +131,7 @@ object ReportePdfGenerator {
         val headerRect = RectF(pageWidth - 132f, 15f, pageWidth - 20f, 58f)
         canvas.drawBitmap(headerBitmap, null, headerRect, imagePaint)
 
-        canvas.drawText("REPORTE FOTOGRÁFICO", pageWidth / 2f, 78f, titlePaint)
+        canvas.drawText(titulo, pageWidth / 2f, 78f, titlePaint)
 
         val margin = 25f
         val tableTop = 95f
@@ -124,7 +143,6 @@ object ReportePdfGenerator {
         val grupos = if (plantilla == "6") 3 else 2
         val rowHeight = tableHeight / grupos
 
-        val fotosPorPagina = if (plantilla == "6") 6 else 4
         val padding = 8f
         val lineHeight = textPaint.textSize + 3f
 
@@ -143,13 +161,13 @@ object ReportePdfGenerator {
             )
 
             val textosGrupo = fotosGrupo.mapIndexed { pos, foto ->
-                val indiceReal = grupo * 2 + pos
-                val numeroFigura = pageIndex * fotosPorPagina + indiceReal + 1
+                val numeroFigura = numeroFiguraInicial + grupo * 2 + pos
                 val descripcion = if (foto.descripcion.isBlank()) {
                     "Sin descripción"
                 } else {
                     foto.descripcion
                 }
+
                 "FIG. $numeroFigura: $descripcion"
             }
 
@@ -160,7 +178,6 @@ object ReportePdfGenerator {
             }
 
             var altoTexto = (maxLineas * lineHeight) + padding * 2
-
             val altoMinimoImagen = if (plantilla == "6") 95f else 130f
 
             if (altoTexto > rowHeight - altoMinimoImagen) {
@@ -178,7 +195,7 @@ object ReportePdfGenerator {
 
                 canvas.drawRect(left, topFila, right, topFila + altoTexto, borderPaint)
 
-                val numeroFigura = pageIndex * fotosPorPagina + (grupo * 2 + columna) + 1
+                val numeroFigura = numeroFiguraInicial + grupo * 2 + columna
                 val descripcion = if (foto.descripcion.isBlank()) {
                     "Sin descripción"
                 } else {
@@ -214,68 +231,6 @@ object ReportePdfGenerator {
                     destino = imageRect,
                     paint = imagePaint
                 )
-            }
-        }
-
-        dibujarFooter(context, canvas, pageWidth, pageHeight, linePaint, imagePaint)
-    }
-
-    private fun dibujarPaginaObservaciones(
-        context: Context,
-        canvas: Canvas,
-        fotos: List<Foto>,
-        pageWidth: Int,
-        pageHeight: Int
-    ) {
-        canvas.drawColor(Color.WHITE)
-
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(39, 53, 121)
-            textSize = 17f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(40, 40, 40)
-            textSize = 12f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-        }
-
-        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.GRAY
-            strokeWidth = 1f
-        }
-
-        val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply {
-            isFilterBitmap = true
-            isDither = true
-        }
-
-        val headerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
-        val headerRect = RectF(pageWidth - 132f, 15f, pageWidth - 20f, 58f)
-        canvas.drawBitmap(headerBitmap, null, headerRect, imagePaint)
-
-        canvas.drawText("OBSERVACIONES", pageWidth / 2f, 85f, titlePaint)
-
-        var y = 125f
-        val margenIzquierdo = 55f
-        val saltoLinea = 22f
-
-        fotos.forEachIndexed { index, foto ->
-            val fecha = formatearFechaHora(foto.fechaHora)
-
-            canvas.drawText(
-                "FIG. ${index + 1}: ($fecha):",
-                margenIzquierdo,
-                y,
-                textPaint
-            )
-
-            y += saltoLinea
-
-            if (y > pageHeight - 75f) {
-                return@forEachIndexed
             }
         }
 
@@ -392,7 +347,11 @@ object ReportePdfGenerator {
         var lineaActual = ""
 
         for (palabra in palabras) {
-            val prueba = if (lineaActual.isEmpty()) palabra else "$lineaActual $palabra"
+            val prueba = if (lineaActual.isEmpty()) {
+                palabra
+            } else {
+                "$lineaActual $palabra"
+            }
 
             if (paint.measureText(prueba) <= maxWidth) {
                 lineaActual = prueba
