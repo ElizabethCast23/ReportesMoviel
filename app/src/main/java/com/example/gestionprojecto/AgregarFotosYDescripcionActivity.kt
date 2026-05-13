@@ -120,7 +120,11 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
 
         btnContinuar.setOnClickListener {
             if (photos.isNotEmpty()) {
-                DescripcionActivity.photosList = photos
+
+                // En AgregarFotos se ve 5,4,3,2,1
+                // Pero a DescripcionActivity se envía como 1,2,3,4,5
+                DescripcionActivity.photosList = photos.asReversed().toMutableList()
+
                 startActivity(Intent(this, DescripcionActivity::class.java))
             } else {
                 Toast.makeText(this, "Agrega fotos primero", Toast.LENGTH_SHORT).show()
