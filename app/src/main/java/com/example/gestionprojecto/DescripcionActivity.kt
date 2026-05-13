@@ -65,7 +65,7 @@ class DescripcionActivity : AppCompatActivity() {
 
         configurarSeccionesPlegables()
 
-        photosList.reverse()
+        //photosList.reverse()
 
         separarFotosPorSeccion()
         configurarRecyclerPanel()
