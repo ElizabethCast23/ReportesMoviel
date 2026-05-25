@@ -23,6 +23,7 @@ class ReporteAdapter(
         val txtNombre: TextView = view.findViewById(R.id.txtNombre)
         val txtFecha: TextView = view.findViewById(R.id.txtFecha)
         val txtFormato: TextView = view.findViewById(R.id.txtFormato)
+        val txtTamaño: TextView = view.findViewById(R.id.txtTamaño)
         val btnAbrir: Button = view.findViewById(R.id.btnAbrir)
         val btnCompartir: Button = view.findViewById(R.id.btnCompartir)
         val btnEliminar: Button = view.findViewById(R.id.btnEliminar)
@@ -49,8 +50,25 @@ class ReporteAdapter(
         val formato = if (archivo.name.endsWith(".pdf")) "PDF" else "WORD"
         holder.txtFormato.text = formato
 
+        // 🔹 TAMAÑO
+        val sizeInBytes = archivo.length()
+        val sizeInKB = sizeInBytes / 1024
+        val sizeInMB = sizeInKB.toDouble() / 1024
+        val textoTamaño = if (sizeInMB >= 1) {
+            String.format("%.2f MB", sizeInMB)
+        } else {
+            "$sizeInKB KB"
+        }
+        holder.txtTamaño.text = "Tamaño: $textoTamaño"
+
         // 🔹 ABRIR
         holder.btnAbrir.setOnClickListener {
+            if (!archivo.exists()) {
+                Toast.makeText(context, "El archivo ya no existe en el disco", Toast.LENGTH_SHORT).show()
+                onDelete() // Refresca para quitarlo de la lista
+                return@setOnClickListener
+            }
+
             val uri: Uri = FileProvider.getUriForFile(
                 context,
                 "com.example.gestionprojecto.fileprovider",
@@ -71,6 +89,11 @@ class ReporteAdapter(
 
         // 🔹 COMPARTIR
         holder.btnCompartir.setOnClickListener {
+            if (!archivo.exists()) {
+                Toast.makeText(context, "El archivo ya no existe en el disco", Toast.LENGTH_SHORT).show()
+                onDelete()
+                return@setOnClickListener
+            }
 
             val uri: Uri = FileProvider.getUriForFile(
                 context,
@@ -96,9 +119,19 @@ class ReporteAdapter(
 
         // 🔹 ELIMINAR
         holder.btnEliminar.setOnClickListener {
-            archivo.delete()
-            Toast.makeText(context, "Archivo eliminado", Toast.LENGTH_SHORT).show()
-            onDelete()
+            android.app.AlertDialog.Builder(context)
+                .setTitle("¿Eliminar reporte?")
+                .setMessage("Se eliminará permanentemente el archivo:\n${archivo.name}")
+                .setPositiveButton("Eliminar") { _, _ ->
+                    if (archivo.delete()) {
+                        Toast.makeText(context, "Archivo eliminado", Toast.LENGTH_SHORT).show()
+                        onDelete()
+                    } else {
+                        Toast.makeText(context, "No se pudo eliminar el archivo", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
         }
     }
 }

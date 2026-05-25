@@ -17,9 +17,11 @@ class ReporteGeneradoActivity : AppCompatActivity() {
     private lateinit var btnCompartirPdf: Button
     private lateinit var btnCompartirWord: Button
     private lateinit var btnNuevoReporte: Button
+    private lateinit var btnBorrarFotosOriginales: Button
 
     private var pdfFile: File? = null
     private var wordFile: File? = null
+    private var photoPaths: Array<String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,9 +31,11 @@ class ReporteGeneradoActivity : AppCompatActivity() {
         btnCompartirPdf = findViewById(R.id.btnCompartirPdf)
         btnCompartirWord = findViewById(R.id.btnCompartirWord)
         btnNuevoReporte = findViewById(R.id.btnNuevoReporte)
+        btnBorrarFotosOriginales = findViewById(R.id.btnBorrarFotosOriginales)
 
         pdfFile = intent.getSerializableExtra("pdfFile") as? File
         wordFile = intent.getSerializableExtra("wordFile") as? File
+        photoPaths = intent.getStringArrayExtra("photoPaths")
 
         if (pdfFile == null && wordFile == null) {
             Toast.makeText(this, "No se recibió ningún archivo", Toast.LENGTH_LONG).show()
@@ -68,6 +72,32 @@ class ReporteGeneradoActivity : AppCompatActivity() {
                     val intent = Intent(this, AgregarFotosYDescripcionActivity::class.java)
                     startActivity(intent)
                     finish()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
+        btnBorrarFotosOriginales.setOnClickListener {
+            if (photoPaths.isNullOrEmpty()) {
+                Toast.makeText(this, "No hay fotos registradas para borrar", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            AlertDialog.Builder(this)
+                .setTitle("¿Liberar espacio?")
+                .setMessage("Se eliminarán las ${photoPaths?.size} fotos originales del dispositivo. El PDF/Word generado NO se verá afectado.\n\nEsta acción no se puede deshacer.")
+                .setPositiveButton("Eliminar fotos") { _, _ ->
+                    var count = 0
+                    photoPaths?.forEach { path ->
+                        val file = File(path)
+                        if (file.exists() && file.delete()) {
+                            count++
+                        }
+                    }
+                    Toast.makeText(this, "Se eliminaron $count fotos originales", Toast.LENGTH_LONG).show()
+                    btnBorrarFotosOriginales.isEnabled = false
+                    btnBorrarFotosOriginales.alpha = 0.5f
+                    btnBorrarFotosOriginales.text = "Fotos eliminadas"
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()

@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.ItemTouchHelper
 import java.io.File
+import java.io.FileOutputStream
 import android.content.pm.PackageManager
 
 class AgregarFotosActivity : AppCompatActivity() {
@@ -36,6 +37,7 @@ class AgregarFotosActivity : AppCompatActivity() {
     private val REQUEST_IMAGE_CAPTURE = 1
 
     private lateinit var photoUri: Uri
+    private lateinit var photoFile: File
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,7 +151,7 @@ class AgregarFotosActivity : AppCompatActivity() {
     private fun dispatchTakePictureIntent() {
         val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
 
-        val photoFile = createImageFile()
+        photoFile = createImageFile()
 
         photoUri = FileProvider.getUriForFile(
             this,
@@ -176,19 +178,38 @@ class AgregarFotosActivity : AppCompatActivity() {
             when (requestCode) {
 
                 REQUEST_IMAGE_CAPTURE -> {
-                    val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, photoUri)
-                    photos.add(Foto(bitmap))
+                    // La imagen ya está guardada en photoFile.absolutePath por el Intent de cámara
+                    photos.add(Foto(photoFile.absolutePath))
                 }
 
                 REQUEST_CODE_GALLERY -> {
                     val uri = data?.data
-                    val bitmap = MediaStore.Images.Media.getBitmap(contentResolver, uri)
-                    photos.add(Foto(bitmap))
+                    if (uri != null) {
+                        val path = saveImageFromGallery(uri)
+                        if (path != null) {
+                            photos.add(Foto(path))
+                        }
+                    }
                 }
             }
 
             gridView.adapter?.notifyDataSetChanged()
             updatePhotoCount()
+        }
+    }
+
+    private fun saveImageFromGallery(uri: Uri): String? {
+        return try {
+            val inputStream = contentResolver.openInputStream(uri)
+            val file = createImageFile()
+            val outputStream = FileOutputStream(file)
+            inputStream?.copyTo(outputStream)
+            inputStream?.close()
+            outputStream.close()
+            file.absolutePath
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 

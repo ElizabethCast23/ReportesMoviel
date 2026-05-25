@@ -2,46 +2,112 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical"
-    android:padding="10dp"
-    android:background="#FFFFFF"
+    android:padding="12dp"
+    android:background="#F8F9FA"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Título -->
+    <!-- TÍTULO -->
+    <TextView
+        android:text="Historial de documentos"
+        android:textStyle="bold"
+        android:textSize="20sp"
+        android:textColor="#212121"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp" />
 
-    <!-- 🔥 FILTROS -->
+    <!-- BUSCADOR -->
+    <EditText
+        android:id="@+id/edtBuscar"
+        android:hint="Buscar documento..."
+        android:singleLine="true"
+        android:textSize="14sp"
+        android:textColor="#000000"
+        android:padding="12dp"
+        android:background="@android:drawable/editbox_background_normal"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginBottom="12dp" />
+
+    <!-- CONTENEDOR DE FILTROS -->
     <LinearLayout
         android:orientation="horizontal"
-        android:layout_marginBottom="10dp"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp">
 
-        <Button
-            android:id="@+id/btnTodos"
-            android:text="Todos"
+        <!-- FILTRO POR TIPO -->
+        <LinearLayout
+            android:orientation="vertical"
             android:layout_weight="1"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"/>
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp">
 
-        <Button
-            android:id="@+id/btnPDF"
-            android:text="PDF"
+            <TextView
+                android:text="Tipo"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#333333"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spinnerTipo"
+                android:background="@android:drawable/btn_dropdown"
+                android:padding="8dp"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+        </LinearLayout>
+
+        <!-- FILTRO POR ORDEN -->
+        <LinearLayout
+            android:orientation="vertical"
             android:layout_weight="1"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"/>
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp">
 
-        <Button
-            android:id="@+id/btnWord"
-            android:text="Word"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"/>
+            <TextView
+                android:text="Ordenar"
+                android:textStyle="bold"
+                android:textSize="13sp"
+                android:textColor="#333333"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp" />
+
+            <Spinner
+                android:id="@+id/spinnerOrden"
+                android:background="@android:drawable/btn_dropdown"
+                android:padding="8dp"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+        </LinearLayout>
+
     </LinearLayout>
 
-    <!-- Lista -->
+    <!-- BOTÓN LIMPIAR FILTROS -->
+    <Button
+        android:id="@+id/btnLimpiarFiltros"
+        android:text="Limpiar filtros"
+        android:textAllCaps="false"
+        android:textSize="14sp"
+        android:backgroundTint="#E0E0E0"
+        android:textColor="#212121"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginBottom="12dp" />
+
+    <!-- LISTA -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerHistorial"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
+        android:layout_height="0dp"
+        android:layout_weight="1" />
 
 </LinearLayout>

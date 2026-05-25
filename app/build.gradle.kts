@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("kotlin-parcelize")
 }
 
 android {
@@ -73,4 +74,5 @@ dependencies {
     implementation("org.apache.poi:poi-ooxml:5.2.5")
     implementation("org.apache.poi:poi:5.2.5")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    implementation("io.coil-kt:coil:2.6.0")
 }
