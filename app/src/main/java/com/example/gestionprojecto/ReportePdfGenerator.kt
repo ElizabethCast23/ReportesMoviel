@@ -15,7 +15,8 @@ object ReportePdfGenerator {
         context: Context,
         fotos: List<Foto>,
         plantilla: String,
-        outputFile: File
+        outputFile: File,
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
     ) {
         val pdfDocument = PdfDocument()
 
@@ -25,6 +26,9 @@ object ReportePdfGenerator {
 
         val fotosPanel = fotos.filter { it.seccion == "Panel" }
         val fotosObservaciones = fotos.filter { it.seccion == "Observaciones" }
+        
+        val totalFotos = fotos.size
+        var fotosProcesadas = 0
 
         var numeroPagina = 1
         var numeroFiguraGlobal = 1
@@ -48,6 +52,9 @@ object ReportePdfGenerator {
 
             pdfDocument.finishPage(page)
 
+            fotosProcesadas += fotosPagina.size
+            onProgress(fotosProcesadas, totalFotos)
+
             numeroFiguraGlobal += fotosPagina.size
             numeroPagina++
         }
@@ -70,6 +77,9 @@ object ReportePdfGenerator {
             )
 
             pdfDocument.finishPage(page)
+            
+            fotosProcesadas += fotosPagina.size
+            onProgress(fotosProcesadas, totalFotos)
 
             numeroFiguraGlobal += fotosPagina.size
             numeroPagina++
@@ -223,18 +233,51 @@ object ReportePdfGenerator {
                     bottomImagen - 6f
                 )
 
-                val bitmapConFecha = agregarFechaHoraAFoto(foto.bitmap, foto.fechaHora)
+                // Cargamos el bitmap con sampleo para evitar OOM
+                val bitmapOriginal = decodeSampledBitmapFromFile(foto.imagePath, 800, 800)
+                if (bitmapOriginal != null) {
+                    val bitmapConFecha = agregarFechaHoraAFoto(bitmapOriginal, foto.fechaHora)
 
-                dibujarImagenAjustada(
-                    canvas = canvas,
-                    bitmap = bitmapConFecha,
-                    destino = imageRect,
-                    paint = imagePaint
-                )
+                    dibujarImagenAjustada(
+                        canvas = canvas,
+                        bitmap = bitmapConFecha,
+                        destino = imageRect,
+                        paint = imagePaint
+                    )
+                    
+                    // Liberar memoria
+                    bitmapConFecha.recycle()
+                    bitmapOriginal.recycle()
+                }
             }
         }
 
         dibujarFooter(context, canvas, pageWidth, pageHeight, linePaint, imagePaint)
+    }
+
+    private fun decodeSampledBitmapFromFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(path, options)
+
+        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+        options.inJustDecodeBounds = false
+        return BitmapFactory.decodeFile(path, options)
+    }
+
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val (height: Int, width: Int) = options.outHeight to options.outWidth
+        var inSampleSize = 1
+
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight: Int = height / 2
+            val halfWidth: Int = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 
     private fun dibujarFooter(

@@ -15,9 +15,13 @@ object ReporteWordGenerator {
         fotos: List<Foto>,
         plantilla: String,
         wordFile: File,
-        context: Context
+        context: Context,
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
     ) {
         val formatoFecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        
+        val totalFotos = fotos.size
+        var fotosProcesadas = 0
 
         val document = try {
             val inputStream = context.assets.open("form_v2.docx")
@@ -41,7 +45,11 @@ object ReporteWordGenerator {
                 plantilla = plantilla,
                 formatoFecha = formatoFecha,
                 titulo = "REPORTE FOTOGRÁFICO",
-                numeroFiguraInicial = numeroFiguraGlobal
+                numeroFiguraInicial = numeroFiguraGlobal,
+                onImageAdded = {
+                    fotosProcesadas++
+                    onProgress(fotosProcesadas, totalFotos)
+                }
             )
 
             numeroFiguraGlobal += fotosPanel.size
@@ -58,7 +66,11 @@ object ReporteWordGenerator {
                 plantilla = plantilla,
                 formatoFecha = formatoFecha,
                 titulo = "OBSERVACIONES",
-                numeroFiguraInicial = numeroFiguraGlobal
+                numeroFiguraInicial = numeroFiguraGlobal,
+                onImageAdded = {
+                    fotosProcesadas++
+                    onProgress(fotosProcesadas, totalFotos)
+                }
             )
         }
 
@@ -74,7 +86,8 @@ object ReporteWordGenerator {
         plantilla: String,
         formatoFecha: SimpleDateFormat,
         titulo: String,
-        numeroFiguraInicial: Int
+        numeroFiguraInicial: Int,
+        onImageAdded: () -> Unit = {}
     ) {
         val imagenesPorPagina = if (plantilla == "6") 6 else 4
         val paginas = fotos.chunked(imagenesPorPagina)
@@ -156,33 +169,67 @@ object ReporteWordGenerator {
                 val runImg = pImg.createRun()
 
                 try {
-                    val bitmapConFecha = agregarFechaHoraAFoto(
-                        bitmap = foto.bitmap,
-                        fechaHora = foto.fechaHora,
-                        formatoFecha = formatoFecha
-                    )
+                    // Cargamos el bitmap con sampleo para evitar OOM (máximo 1000px de lado)
+                    val bitmapOriginal = decodeSampledBitmapFromFile(foto.imagePath, 1000, 1000)
+                    
+                    if (bitmapOriginal != null) {
+                        val bitmapConFecha = agregarFechaHoraAFoto(
+                            bitmap = bitmapOriginal,
+                            fechaHora = foto.fechaHora,
+                            formatoFecha = formatoFecha
+                        )
 
-                    val stream = ByteArrayOutputStream()
-                    bitmapConFecha.compress(Bitmap.CompressFormat.JPEG, 98, stream)
+                        val stream = ByteArrayOutputStream()
+                        bitmapConFecha.compress(Bitmap.CompressFormat.JPEG, 90, stream)
 
-                    val inputStream = ByteArrayInputStream(stream.toByteArray())
+                        val inputStream = ByteArrayInputStream(stream.toByteArray())
 
-                    runImg.addPicture(
-                        inputStream,
-                        XWPFDocument.PICTURE_TYPE_JPEG,
-                        "img_$numeroFigura.jpg",
-                        Units.toEMU(anchoImagen),
-                        Units.toEMU(altoImagen)
-                    )
+                        runImg.addPicture(
+                            inputStream,
+                            XWPFDocument.PICTURE_TYPE_JPEG,
+                            "img_$numeroFigura.jpg",
+                            Units.toEMU(anchoImagen),
+                            Units.toEMU(altoImagen)
+                        )
 
-                    inputStream.close()
-                    stream.close()
+                        inputStream.close()
+                        stream.close()
+                        
+                        // Liberar memoria del bitmap procesado
+                        bitmapConFecha.recycle()
+                        bitmapOriginal.recycle()
+                        
+                        onImageAdded()
+                    }
 
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }
         }
+    }
+
+    private fun decodeSampledBitmapFromFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val options = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(path, options)
+        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+        options.inJustDecodeBounds = false
+        return BitmapFactory.decodeFile(path, options)
+    }
+
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val (height: Int, width: Int) = options.outHeight to options.outWidth
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight: Int = height / 2
+            val halfWidth: Int = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 
     private fun crearTablaBase(

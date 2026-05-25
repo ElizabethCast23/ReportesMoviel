@@ -2,16 +2,24 @@ package com.example.gestionprojecto
 
 import android.os.Bundle
 import android.os.Environment
-import android.widget.Button
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
+import java.util.*
 
 class HistorialActivity : AppCompatActivity() {
 
     private lateinit var recyclerView: RecyclerView
     private lateinit var adapter: ReporteAdapter
+    private lateinit var edtBuscar: EditText
+    private lateinit var spinnerTipo: Spinner
+    private lateinit var spinnerOrden: Spinner
+    private lateinit var btnLimpiarFiltros: Button
 
     private val listaReportes = mutableListOf<File>()
     private val listaFiltrada = mutableListOf<File>()
@@ -27,9 +35,12 @@ class HistorialActivity : AppCompatActivity() {
         recyclerView = findViewById(R.id.recyclerHistorial)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
-        val btnTodos = findViewById<Button>(R.id.btnTodos)
-        val btnPDF = findViewById<Button>(R.id.btnPDF)
-        val btnWord = findViewById<Button>(R.id.btnWord)
+        edtBuscar = findViewById(R.id.edtBuscar)
+        spinnerTipo = findViewById(R.id.spinnerTipo)
+        spinnerOrden = findViewById(R.id.spinnerOrden)
+        btnLimpiarFiltros = findViewById(R.id.btnLimpiarFiltros)
+
+        setupSpinners()
 
         cargarReportes()
 
@@ -37,15 +48,49 @@ class HistorialActivity : AppCompatActivity() {
 
         adapter = ReporteAdapter(this, listaFiltrada) {
             cargarReportes()
-            aplicarFiltro("TODOS")
+            aplicarFiltrosYOrden()
         }
 
         recyclerView.adapter = adapter
 
-        // 🔹 FILTROS
-        btnTodos.setOnClickListener { aplicarFiltro("TODOS") }
-        btnPDF.setOnClickListener { aplicarFiltro("PDF") }
-        btnWord.setOnClickListener { aplicarFiltro("WORD") }
+        // 🔹 LISTENERS
+        edtBuscar.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                aplicarFiltrosYOrden()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        val spinnerListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                aplicarFiltrosYOrden()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        spinnerTipo.onItemSelectedListener = spinnerListener
+        spinnerOrden.onItemSelectedListener = spinnerListener
+
+        btnLimpiarFiltros.setOnClickListener {
+            edtBuscar.setText("")
+            spinnerTipo.setSelection(0)
+            spinnerOrden.setSelection(0)
+            aplicarFiltrosYOrden()
+        }
+    }
+
+    private fun setupSpinners() {
+        val tipos = arrayOf("Todos", "PDF", "Word")
+        val ordenes = arrayOf("Más Recientes", "Más Antiguos", "Más Pesados", "Menos Pesados")
+
+        val adapterTipo = ArrayAdapter(this, R.layout.spinner_item_black, tipos)
+        adapterTipo.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerTipo.adapter = adapterTipo
+
+        val adapterOrden = ArrayAdapter(this, R.layout.spinner_item_black, ordenes)
+        adapterOrden.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinnerOrden.adapter = adapterOrden
     }
 
     private fun cargarReportes() {
@@ -56,32 +101,51 @@ class HistorialActivity : AppCompatActivity() {
         val pdfDir = File(documentsDir, "PDF")
         val wordDir = File(documentsDir, "WORD")
 
-        if (pdfDir.exists()) {
-            pdfDir.listFiles()?.forEach {
-                if (it.name.endsWith(".pdf")) {
-                    listaReportes.add(it)
+        // Función interna para agregar archivos válidos
+        fun agregarArchivosDesdeCarpeta(dir: File, extension: String) {
+            if (dir.exists() && dir.isDirectory) {
+                dir.listFiles()?.forEach { file ->
+                    // Verificación doble: que termine en la extensión Y que el archivo realmente exista y no esté vacío
+                    if (file.exists() && file.isFile && file.name.endsWith(extension, ignoreCase = true)) {
+                        listaReportes.add(file)
+                    }
                 }
             }
         }
 
-        if (wordDir.exists()) {
-            wordDir.listFiles()?.forEach {
-                if (it.name.endsWith(".docx")) {
-                    listaReportes.add(it)
-                }
-            }
-        }
+        agregarArchivosDesdeCarpeta(pdfDir, ".pdf")
+        agregarArchivosDesdeCarpeta(wordDir, ".docx")
 
+        // Ordenar por fecha (más reciente primero)
         listaReportes.sortByDescending { it.lastModified() }
     }
 
-    private fun aplicarFiltro(tipo: String) {
+    private fun aplicarFiltrosYOrden() {
+        val query = edtBuscar.text.toString().lowercase(Locale.getDefault())
+        val tipoSeleccionado = spinnerTipo.selectedItem?.toString() ?: "Todos"
+        val ordenSeleccionado = spinnerOrden.selectedItem?.toString() ?: "Más Recientes"
+
         listaFiltrada.clear()
 
-        when (tipo) {
-            "PDF" -> listaFiltrada.addAll(listaReportes.filter { it.name.endsWith(".pdf") })
-            "WORD" -> listaFiltrada.addAll(listaReportes.filter { it.name.endsWith(".docx") })
-            else -> listaFiltrada.addAll(listaReportes)
+        // 1. Filtrar por Tipo y Nombre
+        val temporal = listaReportes.filter { file ->
+            val matchesNombre = file.name.lowercase(Locale.getDefault()).contains(query)
+            val matchesTipo = when (tipoSeleccionado) {
+                "PDF" -> file.name.endsWith(".pdf", ignoreCase = true)
+                "Word" -> file.name.endsWith(".docx", ignoreCase = true)
+                else -> true
+            }
+            matchesNombre && matchesTipo
+        }
+
+        listaFiltrada.addAll(temporal)
+
+        // 2. Ordenar
+        when (ordenSeleccionado) {
+            "Más Recientes" -> listaFiltrada.sortByDescending { it.lastModified() }
+            "Más Antiguos" -> listaFiltrada.sortBy { it.lastModified() }
+            "Más Pesados" -> listaFiltrada.sortByDescending { it.length() }
+            "Menos Pesados" -> listaFiltrada.sortBy { it.length() }
         }
 
         adapter.notifyDataSetChanged()

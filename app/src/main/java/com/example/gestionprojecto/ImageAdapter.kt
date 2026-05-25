@@ -11,6 +11,10 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import java.io.File
+
+// Agregar en ImageAdapter.kt
 
 // Agregar en ImageAdapter.kt
 
@@ -30,7 +34,14 @@ class ImageAdapter(
     }
 
     override fun onBindViewHolder(holder: ImageViewHolder, position: Int) {
-        holder.imageView.setImageBitmap(imagesList[position].bitmap)
+        val foto = imagesList[position]
+        
+        // Use Coil for memory-efficient image loading
+        holder.imageView.load(File(foto.imagePath)) {
+            crossfade(true)
+            placeholder(android.R.drawable.ic_menu_gallery)
+            error(android.R.drawable.ic_menu_report_image)
+        }
 
         // Establecer el tamaño del icono de tacho al tamaño de la imagen
         holder.deleteIcon.layoutParams.width = holder.imageView.layoutParams.width

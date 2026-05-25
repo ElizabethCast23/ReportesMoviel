@@ -140,7 +140,11 @@ class ResumenActivity : AppCompatActivity() {
                             when (formato) {
                                 "PDF" -> {
                                     pdfFile = File(pdfDir, "$nombreFinal.pdf")
-                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile) { actual, total ->
+                                        runOnUiThread {
+                                            loadingDialog.setMessage("Generando PDF: Foto $actual de $total...")
+                                        }
+                                    }
                                 }
 
                                 "WORD" -> {
@@ -150,21 +154,33 @@ class ResumenActivity : AppCompatActivity() {
                                         plantilla,
                                         wordFile,
                                         this
-                                    )
+                                    ) { actual, total ->
+                                        runOnUiThread {
+                                            loadingDialog.setMessage("Generando Word: Foto $actual de $total...")
+                                        }
+                                    }
                                 }
 
                                 "BOTH" -> {
                                     pdfFile = File(pdfDir, "$nombreFinal.pdf")
                                     wordFile = File(wordDir, "$nombreFinal.docx")
 
-                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile)
+                                    ReportePdfGenerator.generarPdf(this, fotos, plantilla, pdfFile) { actual, total ->
+                                        runOnUiThread {
+                                            loadingDialog.setMessage("Generando PDF: Foto $actual de $total...")
+                                        }
+                                    }
 
                                     ReporteWordGenerator.generarWordReport(
                                         fotos,
                                         plantilla,
                                         wordFile,
                                         this
-                                    )
+                                    ) { actual, total ->
+                                        runOnUiThread {
+                                            loadingDialog.setMessage("Generando Word: Foto $actual de $total...")
+                                        }
+                                    }
                                 }
 
                                 else -> {
@@ -194,6 +210,10 @@ class ResumenActivity : AppCompatActivity() {
                                 wordFile?.let {
                                     intent.putExtra("wordFile", it)
                                 }
+
+                                // Pasar las rutas de las fotos originales
+                                val photoPaths = fotos.map { it.imagePath }.toTypedArray()
+                                intent.putExtra("photoPaths", photoPaths)
 
                                 startActivity(intent)
                             }

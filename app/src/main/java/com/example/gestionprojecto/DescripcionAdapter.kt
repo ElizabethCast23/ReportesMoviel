@@ -9,6 +9,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import java.io.File
 
 class DescripcionAdapter(
     private val photos: MutableList<Foto>,
@@ -42,7 +44,13 @@ class DescripcionAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val foto = photos[position]
 
-        holder.image.setImageBitmap(foto.bitmap)
+        // Cargamos la imagen desde la ruta usando Coil para eficiencia de memoria
+        holder.image.load(File(foto.imagePath)) {
+            crossfade(true)
+            placeholder(android.R.drawable.ic_menu_gallery)
+            error(android.R.drawable.ic_menu_report_image)
+        }
+
         holder.input.setText(foto.descripcion)
 
         holder.input.addTextChangedListener(object : TextWatcher {
