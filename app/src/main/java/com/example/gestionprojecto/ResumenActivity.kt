@@ -251,15 +251,14 @@ class ResumenActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this)
             .setView(view)
             .setCancelable(false)
-            .setPositiveButton("Entendido") { dialogInterface, _ ->
-
-                prefs.edit()
-                    .putBoolean("no_mostrar_aviso_nombre", checkBox.isChecked)
-                    .apply()
-
-                dialogInterface.dismiss()
-            }
             .create()
+
+        view.findViewById<TextView>(R.id.btnEntendido).setOnClickListener {
+            prefs.edit()
+                .putBoolean("no_mostrar_aviso_nombre", checkBox.isChecked)
+                .apply()
+            dialog.dismiss()
+        }
 
         dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)

@@ -16,8 +16,10 @@ class DescripcionAdapter(
     private val photos: MutableList<Foto>,
     private val dragListener: OnStartDragListener,
     private val isEditable: Boolean,
+    private val canReorder: Boolean = true,
     private val onSectionChanged: () -> Unit
 ) : RecyclerView.Adapter<DescripcionAdapter.ViewHolder>() {
+
 
     interface OnStartDragListener {
         fun onStartDrag(viewHolder: RecyclerView.ViewHolder)
@@ -78,24 +80,75 @@ class DescripcionAdapter(
 
         pintarBotonesSeccion(holder, foto.seccion)
 
+        var lastClickTimePanel: Long = 0
+        var lastClickTimeObs: Long = 0
+        val DOUBLE_CLICK_TIME_DELTA: Long = 500
+
         holder.btnPanel.setOnClickListener {
             val pos = holder.adapterPosition
-            if (pos != RecyclerView.NO_POSITION) {
-                photos[pos].seccion = "Panel"
+            if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+            val fotoActual = photos[pos]
+            if (fotoActual.seccion == "Panel") return@setOnClickListener
+
+            if (isEditable) {
+                val currentTime = System.currentTimeMillis()
+                if (currentTime - lastClickTimePanel < DOUBLE_CLICK_TIME_DELTA) {
+                    AlertDialog.Builder(holder.itemView.context)
+                        .setTitle("Confirmar cambio")
+                        .setMessage("¿Estás seguro de que deseas mover esta imagen a 'Panel'?")
+                        .setPositiveButton("Sí, mover") { _, _ ->
+                            fotoActual.seccion = "Panel"
+                            pintarBotonesSeccion(holder, "Panel")
+                            onSectionChanged()
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                } else {
+                    Toast.makeText(holder.itemView.context, "Presiona de nuevo para mover a Panel", Toast.LENGTH_SHORT).show()
+                }
+                lastClickTimePanel = currentTime
+            } else {
+                // Cambio instantáneo en DescripcionActivity
+                fotoActual.seccion = "Panel"
+                pintarBotonesSeccion(holder, "Panel")
                 onSectionChanged()
             }
         }
 
         holder.btnObservaciones.setOnClickListener {
             val pos = holder.adapterPosition
-            if (pos != RecyclerView.NO_POSITION) {
-                photos[pos].seccion = "Observaciones"
+            if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+            val fotoActual = photos[pos]
+            if (fotoActual.seccion == "Observaciones") return@setOnClickListener
+
+            if (isEditable) {
+                val currentTime = System.currentTimeMillis()
+                if (currentTime - lastClickTimeObs < DOUBLE_CLICK_TIME_DELTA) {
+                    AlertDialog.Builder(holder.itemView.context)
+                        .setTitle("Confirmar cambio")
+                        .setMessage("¿Estás seguro de que deseas mover esta imagen a 'Observaciones'?")
+                        .setPositiveButton("Sí, mover") { _, _ ->
+                            fotoActual.seccion = "Observaciones"
+                            pintarBotonesSeccion(holder, "Observaciones")
+                            onSectionChanged()
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                } else {
+                    Toast.makeText(holder.itemView.context, "Presiona de nuevo para mover a Observaciones", Toast.LENGTH_SHORT).show()
+                }
+                lastClickTimeObs = currentTime
+            } else {
+                // Cambio instantáneo en DescripcionActivity
+                fotoActual.seccion = "Observaciones"
+                pintarBotonesSeccion(holder, "Observaciones")
                 onSectionChanged()
             }
         }
 
+        holder.dragHandle.visibility = if (canReorder) View.VISIBLE else View.GONE
         holder.dragHandle.setOnTouchListener { _, _ ->
-            dragListener.onStartDrag(holder)
+            if (canReorder) dragListener.onStartDrag(holder)
             false
         }
 
@@ -123,7 +176,7 @@ class DescripcionAdapter(
             holder.btnObservaciones.text = "O"
 
             holder.btnPanel.layoutParams.width = dp(holder.itemView, 90)
-            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 115)
+            holder.btnPanel.layoutParams.height = dp(holder.itemView, 30)
 
             holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 30)
             holder.btnObservaciones.layoutParams.height = dp(holder.itemView, 30)
@@ -138,11 +191,11 @@ class DescripcionAdapter(
             holder.btnObservaciones.text = "Obser."
             holder.btnPanel.text = "P"
 
-            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 130)
+            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 115)
             holder.btnObservaciones.layoutParams.height = dp(holder.itemView, 30)
 
-            holder.btnObservaciones.layoutParams.width = dp(holder.itemView, 115)
             holder.btnPanel.layoutParams.width = dp(holder.itemView, 30)
+            holder.btnPanel.layoutParams.height = dp(holder.itemView, 30)
 
             holder.btnObservaciones.background = fondoRedondeado("#E8461D", 30f)
             holder.btnObservaciones.setTextColor(Color.WHITE)

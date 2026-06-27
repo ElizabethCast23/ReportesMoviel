@@ -98,9 +98,9 @@
                 android:id="@+id/recyclerObservaciones"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:nestedScrollingEnabled="false"
-                android:overScrollMode="never"
-                android:layout_marginTop="8dp"/>
+                android:overScrollMode="never" />
 
         </LinearLayout>
 

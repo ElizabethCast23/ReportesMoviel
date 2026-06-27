@@ -50,8 +50,6 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     private lateinit var photoUri: Uri
     private lateinit var photoFile: File
 
-    private var itemTouchHelper: ItemTouchHelper? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_agregar_fotos_y_descripcion)
@@ -73,43 +71,17 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             photos,
             object : DescripcionAdapter.OnStartDragListener {
                 override fun onStartDrag(viewHolder: RecyclerView.ViewHolder) {
-                    itemTouchHelper?.startDrag(viewHolder)
+                    // Reordenamiento bloqueado
                 }
             },
             isEditable = true,
+            canReorder = false,
             onSectionChanged = {
                 updatePhotoCount()
             }
         )
 
         gridView.adapter = adapter
-
-        // ✅ Reactivado y corregido el Drag & Drop
-        itemTouchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
-            ItemTouchHelper.UP or ItemTouchHelper.DOWN,
-            0
-        ) {
-            override fun onMove(
-                recyclerView: RecyclerView,
-                viewHolder: RecyclerView.ViewHolder,
-                target: RecyclerView.ViewHolder
-            ): Boolean {
-                val fromPosition = viewHolder.adapterPosition
-                val toPosition = target.adapterPosition
-
-                if (fromPosition != RecyclerView.NO_POSITION && toPosition != RecyclerView.NO_POSITION) {
-                    val movedItem = photos.removeAt(fromPosition)
-                    photos.add(toPosition, movedItem)
-                    adapter.notifyItemMoved(fromPosition, toPosition)
-                    return true
-                }
-                return false
-            }
-
-            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
-        })
-
-        itemTouchHelper?.attachToRecyclerView(gridView)
 
         btnTomarFoto.setOnClickListener {
             if (arePermissionsGranted()) dispatchTakePictureIntent() else requestPermissions()
@@ -232,7 +204,7 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
                 inJustDecodeBounds = true
             }
             BitmapFactory.decodeFile(file.absolutePath, options)
-            
+
             var inSampleSize = 1
             val reqSize = 1600
             if (options.outHeight > reqSize || options.outWidth > reqSize) {
@@ -242,17 +214,17 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
                     inSampleSize *= 2
                 }
             }
-            
+
             options.inJustDecodeBounds = false
             options.inSampleSize = inSampleSize
-            
+
             val bitmapOriginal = BitmapFactory.decodeFile(file.absolutePath, options)
             val bitmapCorregido = corregirOrientacion(bitmapOriginal, uri)
-            
+
             FileOutputStream(file).use { out ->
                 bitmapCorregido.compress(Bitmap.CompressFormat.JPEG, 85, out)
             }
-            
+
             if (bitmapCorregido != bitmapOriginal) bitmapOriginal.recycle()
             bitmapCorregido.recycle()
         } catch (e: Exception) {
@@ -294,7 +266,7 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
                 ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             }
 
-            if (matrix.isIdentity) bitmap 
+            if (matrix.isIdentity) bitmap
             else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         } catch (e: Exception) {
             bitmap

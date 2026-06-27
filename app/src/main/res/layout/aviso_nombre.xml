@@ -4,8 +4,8 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="16dp"
-    android:gravity="center"
-    android:background="#FFFFFF">
+    android:gravity="center_horizontal"
+    android:background="@drawable/rounded_background">
 
     <!-- Título -->
     <TextView
@@ -28,13 +28,30 @@
         android:textColor="#333333" />
 
     <!-- CheckBox para "No mostrar de nuevo" -->
-
     <CheckBox
         android:id="@+id/ckNoMostrarDeNuevo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_gravity="center_horizontal"
         android:text="No mostrar de nuevo"
         android:textSize="12sp"
         android:textColor="#273579"/>
+
+    <TextView
+        android:id="@+id/btnEntendido"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_gravity="end"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:text="ENTENDIDO"
+        android:textColor="#273579"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"/>
 
 </LinearLayout>
