@@ -169,8 +169,8 @@ object ReporteWordGenerator {
                 val runImg = pImg.createRun()
 
                 try {
-                    // Cargamos el bitmap con sampleo para evitar OOM (máximo 1000px de lado)
-                    val bitmapOriginal = decodeSampledBitmapFromFile(foto.imagePath, 1000, 1000)
+                    // Cargamos el bitmap con sampleo para evitar OOM (máximo 800px de lado para soportar reportes masivos)
+                    val bitmapOriginal = decodeSampledBitmapFromFile(foto.imagePath, 800, 800)
                     
                     if (bitmapOriginal != null) {
                         val bitmapConFecha = agregarFechaHoraAFoto(
@@ -180,7 +180,8 @@ object ReporteWordGenerator {
                         )
 
                         val stream = ByteArrayOutputStream()
-                        bitmapConFecha.compress(Bitmap.CompressFormat.JPEG, 90, stream)
+                        // Reducimos calidad a 75% para optimizar peso del documento final
+                        bitmapConFecha.compress(Bitmap.CompressFormat.JPEG, 75, stream)
 
                         val inputStream = ByteArrayInputStream(stream.toByteArray())
 

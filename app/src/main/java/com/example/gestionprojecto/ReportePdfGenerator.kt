@@ -33,6 +33,10 @@ object ReportePdfGenerator {
         var numeroPagina = 1
         var numeroFiguraGlobal = 1
 
+        // Caché de bitmaps de encabezado y pie para optimizar proceso con reportes masivos
+        val headerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
+        val footerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
+
         val paginasPanel = fotosPanel.chunked(fotosPorPagina)
 
         paginasPanel.forEach { fotosPagina ->
@@ -47,7 +51,9 @@ object ReportePdfGenerator {
                 pageWidth = pageWidth,
                 pageHeight = pageHeight,
                 titulo = "REPORTE FOTOGRÁFICO",
-                numeroFiguraInicial = numeroFiguraGlobal
+                numeroFiguraInicial = numeroFiguraGlobal,
+                headerBitmap = headerBitmap,
+                footerBitmap = footerBitmap
             )
 
             pdfDocument.finishPage(page)
@@ -73,7 +79,9 @@ object ReportePdfGenerator {
                 pageWidth = pageWidth,
                 pageHeight = pageHeight,
                 titulo = "OBSERVACIONES",
-                numeroFiguraInicial = numeroFiguraGlobal
+                numeroFiguraInicial = numeroFiguraGlobal,
+                headerBitmap = headerBitmap,
+                footerBitmap = footerBitmap
             )
 
             pdfDocument.finishPage(page)
@@ -84,6 +92,10 @@ object ReportePdfGenerator {
             numeroFiguraGlobal += fotosPagina.size
             numeroPagina++
         }
+
+        // Liberar recursos de caché
+        headerBitmap.recycle()
+        footerBitmap.recycle()
 
         if (outputFile.parentFile?.exists() == false) {
             outputFile.parentFile?.mkdirs()
@@ -104,7 +116,9 @@ object ReportePdfGenerator {
         pageWidth: Int,
         pageHeight: Int,
         titulo: String,
-        numeroFiguraInicial: Int
+        numeroFiguraInicial: Int,
+        headerBitmap: Bitmap,
+        footerBitmap: Bitmap
     ) {
         canvas.drawColor(Color.WHITE)
 
@@ -137,7 +151,6 @@ object ReportePdfGenerator {
             isDither = true
         }
 
-        val headerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.encabezado_pag)
         val headerRect = RectF(pageWidth - 132f, 15f, pageWidth - 20f, 58f)
         canvas.drawBitmap(headerBitmap, null, headerRect, imagePaint)
 
@@ -252,7 +265,7 @@ object ReportePdfGenerator {
             }
         }
 
-        dibujarFooter(context, canvas, pageWidth, pageHeight, linePaint, imagePaint)
+        dibujarFooter(context, canvas, pageWidth, pageHeight, linePaint, imagePaint, footerBitmap)
     }
 
     private fun decodeSampledBitmapFromFile(path: String, reqWidth: Int, reqHeight: Int): Bitmap? {
@@ -286,12 +299,12 @@ object ReportePdfGenerator {
         pageWidth: Int,
         pageHeight: Int,
         linePaint: Paint,
-        imagePaint: Paint
+        imagePaint: Paint,
+        footerBitmap: Bitmap
     ) {
         val footerLineY = pageHeight - 48f
         canvas.drawLine(20f, footerLineY, pageWidth - 20f, footerLineY, linePaint)
 
-        val footerBitmap = BitmapFactory.decodeResource(context.resources, R.drawable.pie_pag)
         val footerRect = RectF(25f, pageHeight - 42f, 198f, pageHeight - 7f)
         canvas.drawBitmap(footerBitmap, null, footerRect, imagePaint)
     }

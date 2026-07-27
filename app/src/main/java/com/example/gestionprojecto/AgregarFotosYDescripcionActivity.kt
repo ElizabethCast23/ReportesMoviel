@@ -24,6 +24,10 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import java.io.File
 import java.io.FileOutputStream
 import androidx.appcompat.app.AlertDialog
@@ -38,17 +42,60 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     private lateinit var btnSeleccionarGaleria: Button
     private lateinit var btnContinuar: Button
     private lateinit var gridView: RecyclerView
-    private lateinit var indicatorText: TextView
 
     private val photos = mutableListOf<Foto>()
     private lateinit var adapter: DescripcionAdapter
 
-    private val REQUEST_CODE_CAMERA = 100
-    private val REQUEST_CODE_GALLERY = 101
-    private val REQUEST_IMAGE_CAPTURE = 1
-
+    private val MAX_BATCH_SIZE = 50
     private lateinit var photoUri: Uri
     private lateinit var photoFile: File
+
+    // Launchers modernos
+    private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+        if (isGranted) {
+            dispatchTakePictureIntent()
+        } else {
+            Toast.makeText(this, "Permiso de cámara denegado", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Launchers modernos para evitar startActivityForResult
+    private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) {
+            lifecycleScope.launch {
+                procesarImagen(photoFile, photoUri)
+                mostrarDialogoSeccionMultiple(listOf(photoFile.absolutePath))
+            }
+        }
+    }
+
+    private val pickMultipleMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_BATCH_SIZE)) { uris ->
+        if (uris.isNotEmpty()) {
+            if (uris.size > MAX_BATCH_SIZE) {
+                Toast.makeText(this, "Límite de selección alcanzado: solo se procesarán las primeras $MAX_BATCH_SIZE fotos.", Toast.LENGTH_LONG).show()
+            }
+            lifecycleScope.launch {
+                val loadingDialog = AlertDialog.Builder(this@AgregarFotosYDescripcionActivity)
+                    .setMessage("Procesando imágenes...")
+                    .setCancelable(false)
+                    .show()
+
+                val paths = mutableListOf<String>()
+                // Límite POR SELECCIÓN para asegurar la estabilidad del procesado
+                val limitedUris = uris.take(MAX_BATCH_SIZE)
+                
+                for (uri in limitedUris) {
+                    val path = copiarYProcesarUri(uri)
+                    if (path != null) paths.add(path)
+                }
+
+                loadingDialog.dismiss()
+                if (paths.isNotEmpty()) {
+                    mostrarDialogoSeccionMultiple(paths)
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +108,11 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         btnSeleccionarGaleria = findViewById(R.id.btnSeleccionarGaleria)
         btnContinuar = findViewById(R.id.btnContinuar)
         gridView = findViewById(R.id.gridViewFotos)
-        indicatorText = findViewById(R.id.indicatorText)
+
+        // Aplicamos el estilo redondeado inicial
+        val activeColor = Color.parseColor("#E8461D")
+        applyRoundedStyle(btnTomarFoto, activeColor)
+        applyRoundedStyle(btnSeleccionarGaleria, activeColor)
 
         ocultarBotonContinuarCuandoSaleTeclado()
 
@@ -77,18 +128,22 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
             isEditable = true,
             canReorder = false,
             onSectionChanged = {
-                updatePhotoCount()
+                // Notificar cambios si es necesario
             }
         )
 
         gridView.adapter = adapter
 
         btnTomarFoto.setOnClickListener {
-            if (arePermissionsGranted()) dispatchTakePictureIntent() else requestPermissions()
+            if (arePermissionsGranted()) {
+                dispatchTakePictureIntent()
+            } else {
+                requestPermissionLauncher.launch(Manifest.permission.CAMERA)
+            }
         }
 
         btnSeleccionarGaleria.setOnClickListener {
-            dispatchSelectPictureIntent()
+            pickMultipleMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
 
         btnContinuar.setOnClickListener {
@@ -119,22 +174,10 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         adapter.notifyDataSetChanged()
-        updatePhotoCount()
     }
 
     private fun arePermissionsGranted(): Boolean {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun requestPermissions() {
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), REQUEST_CODE_CAMERA)
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_CAMERA && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            dispatchTakePictureIntent()
-        }
     }
 
     private fun createImageFile(): File {
@@ -145,59 +188,24 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
     private fun dispatchTakePictureIntent() {
         photoFile = createImageFile()
         photoUri = FileProvider.getUriForFile(this, "com.example.gestionprojecto.fileprovider", photoFile)
-        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivityForResult(intent, REQUEST_IMAGE_CAPTURE)
+        takePictureLauncher.launch(photoUri)
     }
 
-    private fun dispatchSelectPictureIntent() {
-        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI).apply {
-            type = "image/*"
-        }
-        startActivityForResult(intent, REQUEST_CODE_GALLERY)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == Activity.RESULT_OK) {
-            lifecycleScope.launch {
-                val loadingDialog = AlertDialog.Builder(this@AgregarFotosYDescripcionActivity)
-                    .setMessage("Procesando imagen...")
-                    .setCancelable(false)
-                    .show()
-
-                try {
-                    val path = when (requestCode) {
-                        REQUEST_IMAGE_CAPTURE -> {
-                            procesarImagen(photoFile, photoUri)
-                            photoFile.absolutePath
-                        }
-                        REQUEST_CODE_GALLERY -> {
-                            val uri = data?.data ?: return@launch
-                            val tempFile = createImageFile()
-                            contentResolver.openInputStream(uri)?.use { input ->
-                                FileOutputStream(tempFile).use { output -> input.copyTo(output) }
-                            }
-                            procesarImagen(tempFile, uri)
-                            tempFile.absolutePath
-                        }
-                        else -> null
-                    }
-
-                    loadingDialog.dismiss()
-                    path?.let { mostrarDialogoSeccion(it) }
-
-                } catch (e: Exception) {
-                    loadingDialog.dismiss()
-                    Toast.makeText(this@AgregarFotosYDescripcionActivity, "Error al procesar", Toast.LENGTH_SHORT).show()
-                }
+    private suspend fun copiarYProcesarUri(uri: Uri): String? {
+        return try {
+            val tempFile = createImageFile()
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(tempFile).use { output -> input.copyTo(output) }
             }
+            procesarImagen(tempFile, uri)
+            tempFile.absolutePath
+        } catch (e: Exception) {
+            null
         }
     }
 
     private suspend fun procesarImagen(file: File, uri: Uri) = withContext(Dispatchers.IO) {
+        // ... (el código de procesarImagen se mantiene igual, pero lo incluyo por contexto si es necesario reemplazar)
         try {
             // Decodificamos con sampleo para ahorrar RAM (max 1600px)
             val options = BitmapFactory.Options().apply {
@@ -232,21 +240,25 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         }
     }
 
-    private fun mostrarDialogoSeccion(imagePath: String) {
+    private fun mostrarDialogoSeccionMultiple(imagePaths: List<String>) {
         val opciones = arrayOf("Panel", "Observaciones")
         var seleccion = 0
         AlertDialog.Builder(this)
-            .setTitle("Seleccionar sección")
+            .setTitle("Seleccionar sección para las ${imagePaths.size} fotos")
             .setSingleChoiceItems(opciones, 0) { _, which -> seleccion = which }
             .setPositiveButton("Aceptar") { _, _ ->
-                val nuevaFoto = Foto(
-                    imagePath = imagePath,
-                    seccion = opciones[seleccion]
-                )
-                photos.add(0, nuevaFoto)
-                adapter.notifyItemInserted(0)
+                val seccionElegida = opciones[seleccion]
+                // Las añadimos en orden inverso al principio de la lista para que la última seleccionada quede arriba
+                // o según el orden de la lista recibida.
+                imagePaths.forEach { path ->
+                    val nuevaFoto = Foto(
+                        imagePath = path,
+                        seccion = seccionElegida
+                    )
+                    photos.add(0, nuevaFoto)
+                }
+                adapter.notifyDataSetChanged()
                 gridView.scrollToPosition(0)
-                updatePhotoCount()
             }
             .setCancelable(false)
             .show()
@@ -273,8 +285,12 @@ class AgregarFotosYDescripcionActivity : AppCompatActivity() {
         }
     }
 
-    private fun updatePhotoCount() {
-        indicatorText.text = "Fotos: ${photos.size}"
+    private fun applyRoundedStyle(button: Button, color: Int) {
+        val shape = GradientDrawable().apply {
+            cornerRadius = 12 * resources.displayMetrics.density
+            setColor(color)
+        }
+        button.background = shape
     }
 
     override fun onSupportNavigateUp(): Boolean {

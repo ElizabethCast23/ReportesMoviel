@@ -9,14 +9,6 @@
     android:background="#F8F9FA">
 
     <!-- Indicador de éxito -->
-    <TextView
-        android:layout_width="80dp"
-        android:layout_height="80dp"
-        android:background="@drawable/rounded_background"
-        android:backgroundTint="#E8F5E9"
-        android:gravity="center"
-        android:text="✅"
-        android:textSize="40sp" />
 
     <TextView
         android:id="@+id/txtArchivoGenerado"
@@ -30,36 +22,40 @@
         android:layout_marginBottom="32dp" />
 
     <!-- Acciones de Compartir -->
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCompartirPdf"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:text="Compartir como PDF"
-        android:backgroundTint="#273579"
+        android:textColor="@color/white"
+        app:backgroundTint="@color/dark_blue"
         android:textAllCaps="false"
         android:textStyle="bold"
         app:cornerRadius="12dp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCompartirWord"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:text="Compartir como Word"
-        android:backgroundTint="#273579"
+        android:textColor="@color/white"
+        app:backgroundTint="@color/dark_blue"
         android:layout_marginTop="12dp"
         android:textAllCaps="false"
         android:textStyle="bold"
         app:cornerRadius="12dp" />
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnNuevoReporte"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:text="Crear un nuevo reporte"
-        android:textColor="#273579"
+        android:textColor="@color/white"
+        app:backgroundTint="@color/orange"
         android:layout_marginTop="16dp"
-        android:textStyle="bold" />
+        android:textAllCaps="false"
+        android:textStyle="bold"
+        app:cornerRadius="12dp" />
 
     <!-- Divisor sutil -->
     <View
@@ -69,13 +65,13 @@
         android:layout_marginVertical="40dp" />
 
     <!-- Sección de Limpieza -->
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnBorrarFotosOriginales"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Liberar espacio del dispositivo"
-        android:backgroundTint="#FF5252"
-        android:textColor="@android:color/white"
+        app:backgroundTint="#FF5252"
+        android:textColor="@color/white"
         app:cornerRadius="8dp" />
 
     <TextView
